@@ -1,15 +1,15 @@
-# K3S 클러스터 구축 및 서비스 설정 가이드 (Ubuntu 22.04)
+# K3s 클러스터 구축 및 서비스 설정 가이드
 
 **목차**
-- [K3S 클러스터 구축 및 서비스 설정 가이드 (Ubuntu 22.04)](#k3s-클러스터-구축-및-서비스-설정-가이드-ubuntu-2204)
+- [K3s 클러스터 구축 및 서비스 설정 가이드](#k3s-클러스터-구축-및-서비스-설정-가이드)
   - [1. 사전 준비 (모든 노드 공통)](#1-사전-준비-모든-노드-공통)
-    - [노드 요건](#노드-요건)
-    - [1.0 기본 준비](#10-기본-준비)
-    - [1.1 커널 모듈 로드](#11-커널-모듈-로드)
-    - [1.2 커널 파라미터 (sysctl) 튜닝](#12-커널-파라미터-sysctl-튜닝)
-    - [1.3 kubelet 파라미터](#13-kubelet-파라미터)
-    - [1.4 journald 로그 제한 (모든 노드)](#14-journald-로그-제한-모든-노드)
-  - [2. K3S 클러스터 설치 및 노드 구성](#2-k3s-클러스터-설치-및-노드-구성)
+    - [1.1 노드 요건](#11-노드-요건)
+    - [1.2 기본 준비](#12-기본-준비)
+    - [1.3 커널 모듈 로드](#13-커널-모듈-로드)
+    - [1.4 커널 파라미터 (sysctl) 튜닝](#14-커널-파라미터-sysctl-튜닝)
+    - [1.5 kubelet 파라미터](#15-kubelet-파라미터)
+    - [1.6 journald 로그 제한 (모든 노드)](#16-journald-로그-제한-모든-노드)
+  - [2. K3s 클러스터 설치 및 노드 구성](#2-k3s-클러스터-설치-및-노드-구성)
     - [2.1 Master Node 구성](#21-master-node-구성)
       - [2.1.1 첫 번째 Master Node (cluster-init)](#211-첫-번째-master-node-cluster-init)
       - [2.1.2 추가 Master Node 조인 (master-2, master-3)](#212-추가-master-node-조인-master-2-master-3)
@@ -42,19 +42,20 @@
     - [9.3 디스크 설정 전체 요약](#93-디스크-설정-전체-요약)
   - [10. 결론](#10-결론)
     - [구축된 클러스터의 주요 컴포넌트 요약](#구축된-클러스터의-주요-컴포넌트-요약)
-    - [K3S의 장점](#k3s의-장점)
+    - [K3s의 장점](#k3s의-장점)
     - [추가 권장사항](#추가-권장사항)
   - [부록 A. kubelet 파라미터 설치 후 적용](#부록-a-kubelet-파라미터-설치-후-적용)
 
-본 문서는 K3S를 사용하여 온프레미스 환경에 **운영 수준의 Kubernetes 클러스터**를 구성하는 가이드입니다. Master 노드 3개(HA) + Worker 노드 3개 구성으로 고가용성 클러스터를 구축하고, NFS StorageClass · MetalLB · Nginx Ingress 등 기본 컴포넌트를 수동으로 설치하는 전 과정을 다룹니다.
 
-K3S는 Rancher Labs에서 개발한 경량 Kubernetes 배포판으로, 단일 바이너리로 배포 가능한 Kubernetes입니다. 기존 Kubernetes보다 메모리와 CPU 사용량이 낮아 리소스가 제한된 환경(예: IoT, 엣지 컴퓨팅, 개발 환경)에서 효율적으로 작동하며, 표준 Kubernetes API를 지원하므로 기존 도구와 호환됩니다. K3S는 개발, 테스트, 그리고 소규모 프로덕션 환경에서 널리 사용되며, 내장된 보안 기능과 쉬운 설치로 운영 환경에서도 채택되고 있습니다.
+본 문서는 K3s를 사용하여 온프레미스 환경에 **운영 수준의 Kubernetes 클러스터**를 구성하는 가이드입니다. Master 노드 3개(HA) + Worker 노드 3개 구성으로 고가용성 클러스터를 구축하고, NFS StorageClass · MetalLB · Nginx Ingress 등 기본 컴포넌트를 수동으로 설치하는 전 과정을 다룹니다.
 
-> **자동 프로비저닝(k3sup 스크립트)**: [k3s-provisioning.md](k3s-provisioning.md) 참조
+K3s는 Rancher Labs에서 개발한 경량 Kubernetes 배포판으로, 단일 바이너리로 배포 가능한 Kubernetes입니다. 기존 Kubernetes보다 메모리와 CPU 사용량이 낮아 리소스가 제한된 환경(예: IoT, 엣지 컴퓨팅, 개발 환경)에서 효율적으로 작동하며, 표준 Kubernetes API를 지원하므로 기존 도구와 호환됩니다. K3s는 개발, 테스트, 그리고 소규모 프로덕션 환경에서 널리 사용되며, 내장된 보안 기능과 쉬운 설치로 운영 환경에서도 채택되고 있습니다.
+
+> **자동 프로비저닝(K3sup 스크립트)**: [K3s-provisioning](/guide/cluster/eks-provision/) 참조
 
 ## 1. 사전 준비 (모든 노드 공통)
 
-### 노드 요건
+### 1.1 노드 요건
 
 | 구분 | 수량 | OS | CPU | Memory | Disk |
 |------|------|----|-----|--------|------|
@@ -66,7 +67,7 @@ K3S는 Rancher Labs에서 개발한 경량 Kubernetes 배포판으로, 단일 �
 
 16GB 노드 사용 시 `system-reserved`를 `memory=512Mi`, `eviction-hard`를 `memory.available<1Gi`로 변경합니다 (1.3 참고).
 
-### 1.0 기본 준비
+### 1.2 기본 준비
 
 ```bash
 # swap 비활성화
@@ -79,9 +80,9 @@ sudo sed -i '/swap/s/^/#/' /etc/fstab
 sudo apt-get update && sudo apt-get install -y nfs-common curl
 ```
 
-### 1.1 커널 모듈 로드
+### 1.3 커널 모듈 로드
 
-K3S Flannel 네트워킹에 필요한 커널 모듈을 로드합니다.
+K3s Flannel 네트워킹에 필요한 커널 모듈을 로드합니다.
 
 ```bash
 sudo modprobe br_netfilter
@@ -96,7 +97,7 @@ nf_conntrack
 EOF
 ```
 
-### 1.2 커널 파라미터 (sysctl) 튜닝
+### 1.4 커널 파라미터 (sysctl) 튜닝
 
 운영 수준의 커널 파라미터를 적용합니다. 값은 GKE/EKS 기본값 및 kubeadm 권장값 기준입니다.
 
@@ -134,16 +135,16 @@ sudo sysctl -p /etc/sysctl.d/99-k8s-tune.conf
 | `inotify.max_user_instances` | 8,192 | kubeadm 권장값 |
 | `inotify.max_queued_events` | 32,768 | kubeadm 권장값 |
 
-### 1.3 kubelet 파라미터
+### 1.5 kubelet 파라미터
 
-K3S에서 kubelet은 내장되어 있으며 `--kubelet-arg`로 파라미터를 전달합니다.
+K3s에서 kubelet은 내장되어 있으며 `--kubelet-arg`로 파라미터를 전달합니다.
 자동 프로비저닝 시 `provision/02-master-init.sh`, `03-master-join.sh`, `04-worker-join.sh`에서 **노드 RAM을 자동 감지하여 설치 시점에 적용**됩니다.
 
 수동 설치 시 각 노드 설치 커맨드에 포함됩니다 → [2.1.1](#211-첫-번째-master-node-cluster-init), [2.1.2](#212-추가-master-node-조인-master-2-master-3), [2.2](#22-worker-node-조인) 참고.
 
 설치 후 변경이 필요한 경우 → [부록 A. kubelet 파라미터 설치 후 적용](#부록-a-kubelet-파라미터-설치-후-적용) 참고.
 
-### 1.4 journald 로그 제한 (모든 노드)
+### 1.6 journald 로그 제한 (모든 노드)
 
 컨테이너 로그와 별개로 systemd-journald가 수집하는 OS/서비스 로그도 제한합니다.
 기본값은 디스크의 10%(수십 GB)까지 무제한 누적될 수 있으므로 반드시 설정합니다.
@@ -178,7 +179,7 @@ Archived and active journals take up 98.5M in the file system.
 > 즉시 축소가 필요하면 `sudo journalctl --vacuum-size=100M` 실행
 
 
-## 2. K3S 클러스터 설치 및 노드 구성
+## 2. K3s 클러스터 설치 및 노드 구성
 
 ### 2.1 Master Node 구성
 
@@ -195,7 +196,7 @@ API_SERVER_IP="<VIP 또는 MASTER01_IP>"
 
 ```bash
 # master-1 에서 실행
-sudo curl -sfL https://get.k3s.io | sh -s - server \
+sudo curl -sfL https://get.K3s.io | sh -s - server \
   --cluster-init \
   --tls-san=$API_SERVER_IP \
   --disable=traefik \
@@ -214,7 +215,7 @@ sudo curl -sfL https://get.k3s.io | sh -s - server \
   --kubelet-arg=image-gc-low-threshold=70
 
 # 토큰 조회 (master-2, master-3 조인 시 사용)
-sudo cat /var/lib/rancher/k3s/server/node-token
+sudo cat /var/lib/rancher/K3s/server/node-token
 # 예: K10ea6ad1b45...::server:7604d858...
 ```
 
@@ -224,7 +225,7 @@ sudo cat /var/lib/rancher/k3s/server/node-token
 
 ```bash
 # master-2, master-3 각각에서 실행
-sudo curl -sfL https://get.k3s.io | K3S_TOKEN="<MASTER01_TOKEN>" sh -s - server \
+sudo curl -sfL https://get.K3s.io | K3s_TOKEN="<MASTER01_TOKEN>" sh -s - server \
   --server https://$API_SERVER_IP:6443 \
   --disable=traefik \
   --disable=servicelb \
@@ -245,43 +246,43 @@ sudo curl -sfL https://get.k3s.io | K3S_TOKEN="<MASTER01_TOKEN>" sh -s - server 
 조인 완료 후 master-1에서 etcd 멤버 목록을 확인합니다:
 
 ```bash
-sudo k3s kubectl get nodes
+sudo K3s kubectl get nodes
 ```
 
 출력 예시:
 
 ```
 NAME       STATUS   ROLES                       AGE   VERSION
-master-1   Ready    control-plane,etcd          44h   v1.34.5+k3s1
-master-2   Ready    control-plane,etcd          43h   v1.34.5+k3s1
-master-3   Ready    control-plane,etcd          43h   v1.34.5+k3s1
+master-1   Ready    control-plane,etcd          44h   v1.34.5+K3s1
+master-2   Ready    control-plane,etcd          43h   v1.34.5+K3s1
+master-3   Ready    control-plane,etcd          43h   v1.34.5+K3s1
 ```
 
 #### 2.1.3 etcd 스냅샷 보관 설정
 
-모든 마스터 노드 조인 완료 후 스냅샷 보관 설정을 적용합니다. k3s는 기본 **6시간마다 자동 스냅샷**을 생성하고 **5개**를 보관합니다. 스냅샷 파일은 `/var/lib/rancher/k3s/server/db/snapshots/`에 저장되며 파일당 수십~수백 MB에 달합니다.
+모든 마스터 노드 조인 완료 후 스냅샷 보관 설정을 적용합니다. K3s는 기본 **6시간마다 자동 스냅샷**을 생성하고 **5개**를 보관합니다. 스냅샷 파일은 `/var/lib/rancher/K3s/server/db/snapshots/`에 저장되며 파일당 수십~수백 MB에 달합니다.
 
 **모든 Master 노드**에서 실행합니다:
 
 ```bash
-sudo tee -a /etc/rancher/k3s/config.yaml <<'EOF'
+sudo tee -a /etc/rancher/K3s/config.yaml <<'EOF'
 
 # etcd 스냅샷 보관 설정
 etcd-snapshot-retention: 3
 etcd-snapshot-schedule-cron: "0 */6 * * *"
 EOF
 
-sudo systemctl restart k3s
+sudo systemctl restart K3s
 ```
 
 설정 적용 확인:
 
 ```bash
 # 현재 스냅샷 목록
-sudo k3s etcd-snapshot ls
+sudo K3s etcd-snapshot ls
 
 # 스냅샷 디렉터리 크기 확인
-sudo du -sh /var/lib/rancher/k3s/server/db/snapshots/
+sudo du -sh /var/lib/rancher/K3s/server/db/snapshots/
 ```
 
 | 파라미터 | 기본값 | 운영 설정 | 이유 |
@@ -294,7 +295,7 @@ sudo du -sh /var/lib/rancher/k3s/server/db/snapshots/
 각 워커 노드(3개)에서 아래 명령어를 실행합니다. (TOKEN을 환경에 맞게 수정)
 
 ```bash
-sudo curl -sfL https://get.k3s.io | K3S_TOKEN="<MASTER01_TOKEN>" sh -s - agent \
+sudo curl -sfL https://get.K3s.io | K3s_TOKEN="<MASTER01_TOKEN>" sh -s - agent \
   --server https://$API_SERVER_IP:6443 \
   --kubelet-arg=kube-reserved=cpu=200m,memory=256Mi \
   --kubelet-arg=system-reserved=cpu=200m,memory=256Mi \
@@ -311,7 +312,7 @@ sudo curl -sfL https://get.k3s.io | K3S_TOKEN="<MASTER01_TOKEN>" sh -s - agent \
 
 ```bash
 mkdir -p ~/.kube
-sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
+sudo cp /etc/rancher/K3s/K3s.yaml ~/.kube/config
 sudo chown $USER:$USER ~/.kube/config
 
 # 환경 변수 및 자동 완성 적용
@@ -365,12 +366,12 @@ kubectl get nodes
 
 ```
 NAME       STATUS   ROLES                  AGE   VERSION
-master-1   Ready    control-plane,etcd     44h   v1.34.5+k3s1
-master-2   Ready    control-plane,etcd     43h   v1.34.5+k3s1
-master-3   Ready    control-plane,etcd     43h   v1.34.5+k3s1
-worker-1   Ready    <none>                 23h   v1.34.5+k3s1
-worker-2   Ready    <none>                 23h   v1.34.5+k3s1
-worker-3   Ready    <none>                 22h   v1.34.5+k3s1
+master-1   Ready    control-plane,etcd     44h   v1.34.5+K3s1
+master-2   Ready    control-plane,etcd     43h   v1.34.5+K3s1
+master-3   Ready    control-plane,etcd     43h   v1.34.5+K3s1
+worker-1   Ready    <none>                 23h   v1.34.5+K3s1
+worker-2   Ready    <none>                 23h   v1.34.5+K3s1
+worker-3   Ready    <none>                 22h   v1.34.5+K3s1
 ```
 
 ## 3. NFS 서버 설치
@@ -648,8 +649,8 @@ curl http://test.cnapcloud.com
 
 ## 7. 메트릭 설정 (Prometheus 연동)
 
-K3S 내장 etcd 및 kube-scheduler의 메트릭을 Prometheus가 수집할 수 있도록 노출합니다.
-자동 프로저닝이나 초기 설치에 `--k3s-extra-args`에 메트릭 설정을 포함한 경우는 **7.2는 스킵**합니다.
+K3s 내장 etcd 및 kube-scheduler의 메트릭을 Prometheus가 수집할 수 있도록 노출합니다.
+자동 프로저닝이나 초기 설치에 `--K3s-extra-args`에 메트릭 설정을 포함한 경우는 **7.2는 스킵**합니다.
 
 ```
 --etcd-expose-metrics
@@ -660,12 +661,12 @@ K3S 내장 etcd 및 kube-scheduler의 메트릭을 Prometheus가 수집할 수 �
 ### 7.1 etcd 멤버 확인
 
 ```bash
-sudo k3s kubectl get nodes
+sudo K3s kubectl get nodes
 ```
 
 ### 7.2 메트릭 노출 설정
 
-수동으로 적용할 경우 `/etc/rancher/k3s/config.yaml`에 추가 후 재시작합니다.
+수동으로 적용할 경우 `/etc/rancher/K3s/config.yaml`에 추가 후 재시작합니다.
 
 ```yaml
 etcd-expose-metrics: true
@@ -675,7 +676,7 @@ kube-scheduler-arg:
 ```
 
 ```bash
-sudo systemctl restart k3s
+sudo systemctl restart K3s
 ```
 
 > **포트**: etcd 메트릭 **2381**, kube-scheduler 메트릭 **10259** (HTTPS)
@@ -705,7 +706,7 @@ Prometheus `prometheus.yml`에 아래 job을 추가합니다.
 
 ```yaml
 scrape_configs:
-  - job_name: 'k3s-etcd'
+  - job_name: 'K3s-etcd'
     static_configs:
       - targets: ['<MASTER_IP>:2381']
 ```
@@ -734,9 +735,9 @@ kubectl get ingress
 # 노드 전체 디스크 사용량
 df -h
 
-# k3s 데이터 디렉터리별 사용량
-sudo du -sh /var/lib/rancher/k3s/server/db/snapshots/   # etcd 스냅샷
-sudo du -sh /var/lib/rancher/k3s/agent/containerd/       # 컨테이너 이미지/레이어
+# K3s 데이터 디렉터리별 사용량
+sudo du -sh /var/lib/rancher/K3s/server/db/snapshots/   # etcd 스냅샷
+sudo du -sh /var/lib/rancher/K3s/agent/containerd/       # 컨테이너 이미지/레이어
 sudo du -sh /var/log/pods/                               # 컨테이너 로그 심볼릭 링크
 
 # journald 사용량
@@ -749,13 +750,13 @@ kubelet image GC가 자동 정리하지만 수동으로 즉시 정리가 필요�
 
 ```bash
 # 미사용 이미지 전체 삭제
-sudo k3s crictl rmi --prune
+sudo K3s crictl rmi --prune
 
 # 현재 이미지 목록 확인
-sudo k3s crictl images
+sudo K3s crictl images
 
 # 현재 실행 중인 컨테이너 확인
-sudo k3s crictl ps
+sudo K3s crictl ps
 ```
 
 ### 9.3 디스크 설정 전체 요약
@@ -773,16 +774,16 @@ sudo k3s crictl ps
 
 ## 10. 결론
 
-이 가이드를 통해 Ubuntu 24.04 환경에서 K3S를 활용한 경량 Kubernetes 클러스터를 성공적으로 구축하고, NFS 스토리지, MetalLB 로드 밸런서, Nginx Ingress를 설정하는 방법을 배웠습니다. K3S는 리소스 제약이 있는 환경에서도 효율적으로 작동하는 경량 Kubernetes 배포판으로, 개발 및 테스트 환경에 이상적입니다.
+이 가이드를 통해 Ubuntu 24.04 환경에서 K3s를 활용한 경량 Kubernetes 클러스터를 성공적으로 구축하고, NFS 스토리지, MetalLB 로드 밸런서, Nginx Ingress를 설정하는 방법을 배웠습니다. K3s는 리소스 제약이 있는 환경에서도 효율적으로 작동하는 경량 Kubernetes 배포판으로, 개발 및 테스트 환경에 이상적입니다.
 
 ### 구축된 클러스터의 주요 컴포넌트 요약
 
-- **K3S 클러스터**: Master 3개(HA etcd), Worker 3개로 구성된 고가용성 클러스터
+- **K3s 클러스터**: Master 3개(HA etcd), Worker 3개로 구성된 고가용성 클러스터
 - **NFS StorageClass**: 영구 스토리지를 위한 NFS 서버 및 프로비저너
 - **MetalLB**: LoadBalancer 타입 서비스를 위한 IP 주소 할당
 - **Nginx Ingress**: 외부 트래픽을 클러스터 내부 서비스로 라우팅
 
-### K3S의 장점
+### K3s의 장점
 
 - **경량성**: 단일 바이너리로 배포 가능, 메모리와 CPU 사용량이 낮음
 - **쉬운 설치**: 복잡한 구성 없이 빠르게 클러스터 구축 가능
@@ -802,14 +803,14 @@ sudo k3s crictl ps
 
 ## 부록 A. kubelet 파라미터 설치 후 적용
 
-설치 후 kubelet 파라미터를 변경해야 하는 경우 `/etc/rancher/k3s/config.yaml`에 추가하고 재시작합니다.
+설치 후 kubelet 파라미터를 변경해야 하는 경우 `/etc/rancher/K3s/config.yaml`에 추가하고 재시작합니다.
 Master와 Worker 모두 동일하게 적용하며, `kube-reserved` 값과 재시작 커맨드만 다릅니다.
 
 > Master: `kube-reserved=cpu=500m,memory=1Gi` — 컨트롤 플레인 컴포넌트(etcd, API server, scheduler 등)가 함께 동작하므로 더 많이 예약
 > Worker: `kube-reserved=cpu=200m,memory=256Mi` — 워크로드(pod)만 실행하므로 예약량 축소
 
 ```bash
-sudo tee -a /etc/rancher/k3s/config.yaml <<'EOF'
+sudo tee -a /etc/rancher/K3s/config.yaml <<'EOF'
 
 kubelet-arg:
   - "kube-reserved=cpu=500m,memory=1Gi"    # master: 500m/1Gi | worker: 200m/256Mi
@@ -822,9 +823,9 @@ kubelet-arg:
 EOF
 
 # master
-sudo systemctl restart k3s
+sudo systemctl restart K3s
 # worker
-sudo systemctl restart k3s-agent
+sudo systemctl restart K3s-agent
 ```
 
 > 16GB 노드의 경우 `system-reserved`를 `memory=512Mi`, `eviction-hard`를 `memory.available<1Gi`로 변경합니다.
@@ -832,7 +833,7 @@ sudo systemctl restart k3s-agent
 설정 적용 확인:
 
 ```bash
-sudo cat /proc/$(pgrep -f "k3s server")/cmdline | tr '\0' '\n' | grep kubelet
+sudo cat /proc/$(pgrep -f "K3s server")/cmdline | tr '\0' '\n' | grep kubelet
 ```
 
 **kubelet 기본값과 운영 설정 비교**
