@@ -8,7 +8,7 @@ EKS, k3s, kind 클러스터 구축과 멀티 클러스터 네트워크 관리를
 |---|---|---|---|
 | EKS | eks/terraform | [eks-provision.md](docs/eks-provision.md) | -  |
 | EKS | eks/gitops | [eks-provision.md](docs/eks-provision.md) | -  |
-| k3s | k3s/provision | [k3s-provision.md](docs/k3s-provision.md) | [k3s-install.md](docs/k3s-install.md) |
+| K3s | k3s/provision | [k3s-provision.md](docs/k3s-provision.md) | [k3s-install.md](docs/k3s-install.md) |
 | kind | kind/provision | [kind-provision.md](docs/kind-provision.md) | [kind-install.md](docs/kind-install.md) |
 
 ## 멀티 클러스터 관리

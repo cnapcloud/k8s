@@ -18,7 +18,7 @@
   - [6. 파일 구조](#6-파일-구조)
 
 본 문서는 스크립트를 사용하여 Kind 클러스터를 자동으로 프로비저닝하는 방법을 다룹니다.
-수동 설치 가이드는 [kind-setup-guide.md](kind-setup-guide.md)를 참고합니다.
+수동 설치 가이드는 [kind-install.md](kind-install.md)를 참고합니다.
 
 ## 구성
 ```
