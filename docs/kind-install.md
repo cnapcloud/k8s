@@ -4,7 +4,7 @@
 
 > **자동 프로비저닝(스크립트)**: [kind-provisioning.md](kind-provisioning.md)
 
----
+**목차**
 - [Kind Kubernetes 클러스터 설치 가이드](#kind-kubernetes-클러스터-설치-가이드)
   - [1. 전제 조건](#1-전제-조건)
     - [1.1 Kind 및 kubectl 설치](#11-kind-및-kubectl-설치)
@@ -31,7 +31,6 @@
     - [5.4 Ingress 예제](#54-ingress-예제)
   - [6. 클러스터 삭제](#6-클러스터-삭제)
   - [7. 참고 자료](#7-참고-자료)
----
 
 ## 1. 전제 조건
 
