@@ -26,12 +26,11 @@
 ```
 
 ```
-로컬 머신 (macOS / Linux)
-  provision/run-all.sh
-    ├── 00-local-setup.sh   → kind, kubectl, helm 설치
-    ├── 01-create-cluster.sh → kind create cluster
-    ├── 02-post-setup.sh    → 레이블, CoreDNS, Harbor hosts
-    └── 03-addons.sh        → Nginx Ingress, NFS StorageClass
+provision/run-all.sh
+  ├── 00-local-setup.sh   → kind, kubectl, helm 설치
+  ├── 01-create-cluster.sh → kind create cluster
+  ├── 02-post-setup.sh    → 레이블, CoreDNS, Harbor hosts
+  └── 03-addons.sh        → Nginx Ingress, NFS StorageClass
 ```
 
 ---
