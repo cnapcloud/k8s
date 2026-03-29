@@ -24,7 +24,6 @@
   - [8. 클러스터 검증 (Nginx 테스트)](#8-클러스터-검증-nginx-테스트)
   - [9. 파일 구조](#9-파일-구조)
 
-
 본 문서는 `k3sup`을 사용하여 로컬 macOS에서 원격 Ubuntu 24.04 노드에 K3s HA 클러스터를 자동으로 프로비저닝하는 방법을 다룹니다.
 
 수동 설치 가이드는 [kind-install](/guide/cluster/kind-install/)를 참고합니다.
