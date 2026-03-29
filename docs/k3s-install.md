@@ -1,11 +1,5 @@
 # K3S 클러스터 구축 및 서비스 설정 가이드 (Ubuntu 22.04)
 
-본 문서는 K3S를 사용하여 온프레미스 환경에 **운영 수준의 Kubernetes 클러스터**를 구성하는 가이드입니다. Master 노드 3개(HA) + Worker 노드 3개 구성으로 고가용성 클러스터를 구축하고, NFS StorageClass · MetalLB · Nginx Ingress 등 기본 컴포넌트를 수동으로 설치하는 전 과정을 다룹니다.
-
-K3S는 Rancher Labs에서 개발한 경량 Kubernetes 배포판으로, 단일 바이너리로 배포 가능한 Kubernetes입니다. 기존 Kubernetes보다 메모리와 CPU 사용량이 낮아 리소스가 제한된 환경(예: IoT, 엣지 컴퓨팅, 개발 환경)에서 효율적으로 작동하며, 표준 Kubernetes API를 지원하므로 기존 도구와 호환됩니다. K3S는 개발, 테스트, 그리고 소규모 프로덕션 환경에서 널리 사용되며, 내장된 보안 기능과 쉬운 설치로 운영 환경에서도 채택되고 있습니다.
-
-> **자동 프로비저닝(k3sup 스크립트)**: [k3s-provisioning.md](k3s-provisioning.md) 참조
-
 **목차**
 - [K3S 클러스터 구축 및 서비스 설정 가이드 (Ubuntu 22.04)](#k3s-클러스터-구축-및-서비스-설정-가이드-ubuntu-2204)
   - [1. 사전 준비 (모든 노드 공통)](#1-사전-준비-모든-노드-공통)
@@ -52,6 +46,11 @@ K3S는 Rancher Labs에서 개발한 경량 Kubernetes 배포판으로, 단일 �
     - [추가 권장사항](#추가-권장사항)
   - [부록 A. kubelet 파라미터 설치 후 적용](#부록-a-kubelet-파라미터-설치-후-적용)
 
+본 문서는 K3S를 사용하여 온프레미스 환경에 **운영 수준의 Kubernetes 클러스터**를 구성하는 가이드입니다. Master 노드 3개(HA) + Worker 노드 3개 구성으로 고가용성 클러스터를 구축하고, NFS StorageClass · MetalLB · Nginx Ingress 등 기본 컴포넌트를 수동으로 설치하는 전 과정을 다룹니다.
+
+K3S는 Rancher Labs에서 개발한 경량 Kubernetes 배포판으로, 단일 바이너리로 배포 가능한 Kubernetes입니다. 기존 Kubernetes보다 메모리와 CPU 사용량이 낮아 리소스가 제한된 환경(예: IoT, 엣지 컴퓨팅, 개발 환경)에서 효율적으로 작동하며, 표준 Kubernetes API를 지원하므로 기존 도구와 호환됩니다. K3S는 개발, 테스트, 그리고 소규모 프로덕션 환경에서 널리 사용되며, 내장된 보안 기능과 쉬운 설치로 운영 환경에서도 채택되고 있습니다.
+
+> **자동 프로비저닝(k3sup 스크립트)**: [k3s-provisioning.md](k3s-provisioning.md) 참조
 
 ## 1. 사전 준비 (모든 노드 공통)
 

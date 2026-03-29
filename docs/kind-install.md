@@ -1,9 +1,5 @@
 # Kind Kubernetes 클러스터 설치 가이드
 
-이 문서는 ARM64 Linux 환경에서 Kind(Kubernetes in Docker)를 사용하여 로컬 Kubernetes 클러스터를 빠르게 설치하고 설정하는 **수동 설치 가이드**입니다.
-
-> **자동 프로비저닝(스크립트)**: [kind-provisioning.md](kind-provisioning.md)
-
 **목차**
 - [Kind Kubernetes 클러스터 설치 가이드](#kind-kubernetes-클러스터-설치-가이드)
   - [1. 전제 조건](#1-전제-조건)
@@ -31,6 +27,11 @@
     - [5.4 Ingress 예제](#54-ingress-예제)
   - [6. 클러스터 삭제](#6-클러스터-삭제)
   - [7. 참고 자료](#7-참고-자료)
+
+이 문서는 ARM64 Linux 환경에서 Kind(Kubernetes in Docker)를 사용하여 로컬 Kubernetes 클러스터를 빠르게 설치하고 설정하는 **수동 설치 가이드**입니다.
+
+> **자동 프로비저닝(스크립트)**: [kind-provisioning.md](kind-provisioning.md)
+
 
 ## 1. 전제 조건
 
