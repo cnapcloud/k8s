@@ -1,19 +1,4 @@
----
-title: K3S 클러스터 구축 및 서비스 설정 가이드 (Ubuntu 22.04)
-date: 2026-02-22
-author: "lemon"
-categories:
-  - Kubernetes
-  - DevOps
-  - Infrastructure
-tags:
-  - K3S
-  - Kubernetes
-  - Ubuntu
-  - MetalLB
-  - Nginx
-  - NFS
----
+# K3S 클러스터 구축 및 서비스 설정 가이드 (Ubuntu 22.04)
 
 본 문서는 K3S를 사용하여 온프레미스 환경에 **운영 수준의 Kubernetes 클러스터**를 구성하는 가이드입니다. Master 노드 3개(HA) + Worker 노드 3개 구성으로 고가용성 클러스터를 구축하고, NFS StorageClass · MetalLB · Nginx Ingress 등 기본 컴포넌트를 수동으로 설치하는 전 과정을 다룹니다.
 
@@ -21,7 +6,53 @@ K3S는 Rancher Labs에서 개발한 경량 Kubernetes 배포판으로, 단일 �
 
 > **자동 프로비저닝(k3sup 스크립트)**: [k3s-provisioning.md](k3s-provisioning.md) 참조
 
-<!--more--> 
+---
+- [K3S 클러스터 구축 및 서비스 설정 가이드 (Ubuntu 22.04)](#k3s-클러스터-구축-및-서비스-설정-가이드-ubuntu-2204)
+  - [1. 사전 준비 (모든 노드 공통)](#1-사전-준비-모든-노드-공통)
+    - [노드 요건](#노드-요건)
+    - [1.0 기본 준비](#10-기본-준비)
+    - [1.1 커널 모듈 로드](#11-커널-모듈-로드)
+    - [1.2 커널 파라미터 (sysctl) 튜닝](#12-커널-파라미터-sysctl-튜닝)
+    - [1.3 kubelet 파라미터](#13-kubelet-파라미터)
+    - [1.4 journald 로그 제한 (모든 노드)](#14-journald-로그-제한-모든-노드)
+  - [2. K3S 클러스터 설치 및 노드 구성](#2-k3s-클러스터-설치-및-노드-구성)
+    - [2.1 Master Node 구성](#21-master-node-구성)
+      - [2.1.1 첫 번째 Master Node (cluster-init)](#211-첫-번째-master-node-cluster-init)
+      - [2.1.2 추가 Master Node 조인 (master-2, master-3)](#212-추가-master-node-조인-master-2-master-3)
+      - [2.1.3 etcd 스냅샷 보관 설정](#213-etcd-스냅샷-보관-설정)
+    - [2.2 Worker Node 조인](#22-worker-node-조인)
+    - [2.3 Kubeconfig 및 프로필 설정 (Master)](#23-kubeconfig-및-프로필-설정-master)
+    - [2.4 Master Node 스케줄링 제외](#24-master-node-스케줄링-제외)
+    - [2.5 클러스터 상태 확인](#25-클러스터-상태-확인)
+  - [3. NFS 서버 설치](#3-nfs-서버-설치)
+    - [3.1 NFS 클라이언트 설치 (모든 노드)](#31-nfs-클라이언트-설치-모든-노드)
+    - [3.2 Helm 리포지토리 추가](#32-helm-리포지토리-추가)
+    - [3.3 NFS 서버 설치](#33-nfs-서버-설치)
+  - [4. MetalLB 설정](#4-metallb-설정)
+    - [BGP 모드 (BGP 라우터가 있는 경우 활성화)](#bgp-모드-bgp-라우터가-있는-경우-활성화)
+  - [5. Nginx Ingress 설정](#5-nginx-ingress-설정)
+  - [6. Ingress 리소스 배포 예제](#6-ingress-리소스-배포-예제)
+    - [6.1 테스트 애플리케이션 배포](#61-테스트-애플리케이션-배포)
+    - [6.2 Ingress 리소스 생성 및 배포](#62-ingress-리소스-생성-및-배포)
+    - [6.3 Nginx Ingress LoadBalancer IP 확인 및 호스트 등록](#63-nginx-ingress-loadbalancer-ip-확인-및-호스트-등록)
+    - [6.4 접속 테스트](#64-접속-테스트)
+  - [7. 메트릭 설정 (Prometheus 연동)](#7-메트릭-설정-prometheus-연동)
+    - [7.1 etcd 멤버 확인](#71-etcd-멤버-확인)
+    - [7.2 메트릭 노출 설정](#72-메트릭-노출-설정)
+    - [7.3 메트릭 노출 확인](#73-메트릭-노출-확인)
+    - [7.4 Prometheus scrape 설정 예시](#74-prometheus-scrape-설정-예시)
+  - [8. 최종 상태 확인](#8-최종-상태-확인)
+  - [9. 운영 — 디스크 관리](#9-운영--디스크-관리)
+    - [9.1 디스크 사용량 점검](#91-디스크-사용량-점검)
+    - [9.2 미사용 컨테이너 이미지 정리](#92-미사용-컨테이너-이미지-정리)
+    - [9.3 디스크 설정 전체 요약](#93-디스크-설정-전체-요약)
+  - [10. 결론](#10-결론)
+    - [구축된 클러스터의 주요 컴포넌트 요약](#구축된-클러스터의-주요-컴포넌트-요약)
+    - [K3S의 장점](#k3s의-장점)
+    - [추가 권장사항](#추가-권장사항)
+  - [부록 A. kubelet 파라미터 설치 후 적용](#부록-a-kubelet-파라미터-설치-후-적용)
+
+---
 
 ## 1. 사전 준비 (모든 노드 공통)
 

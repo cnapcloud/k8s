@@ -1,46 +1,36 @@
----
-title: K3S 클러스터 자동 프로비저닝 가이드 (k3sup)
-date: 2026-03-20
-author: "lemon"
-categories:
-  - Kubernetes
-  - DevOps
-  - Infrastructure
-tags:
-  - K3S
-  - k3sup
-  - Provisioning
-  - Ubuntu
----
 
-<!-- @import "[TOC]" {cmd="toc" depthFrom=1 depthTo=6 orderedList=false} -->
-
-<!-- code_chunk_output -->
-
-- [클러스터 구성](#클러스터-구성)
-- [사전 요구사항](#사전-요구사항)
-- [1. k3sup 설치 (로컬 macOS)](#1-k3sup-설치-로컬-macos)
-- [2. SSH 키 준비](#2-ssh-키-준비)
-- [3. hosts.env 설정](#3-hostsenv-설정)
-- [4. 전체 자동 실행](#4-전체-자동-실행)
-- [5. 단계별 실행](#5-단계별-실행)
-  - [5.1 사전 준비 (전 노드)](#51-사전-준비-전-노드)
-  - [5.2 첫 번째 Master 초기화](#52-첫-번째-master-초기화)
-  - [5.3 추가 Master 조인](#53-추가-master-조인)
-  - [5.4 etcd 스냅샷 보관 설정](#54-etcd-스냅샷-보관-설정)
-  - [5.5 Worker 조인](#55-worker-조인)
-  - [5.6 Post-setup](#56-post-setup)
-  - [5.7 Addon 설치](#57-addon-설치)
-- [6. 설치 확인](#6-설치-확인)
-- [7. 파일 구조](#7-파일-구조)
-
-<!-- /code_chunk_output -->
+# K3S 클러스터 자동 프로비저닝 가이드 (k3sup)
 
 본 문서는 `k3sup`을 사용하여 로컬 macOS에서 원격 Ubuntu 24.04 노드에 K3S HA 클러스터를 자동으로 프로비저닝하는 방법을 다룹니다.
 
 수동 설치 가이드는 [k3s.md](../k3s.md)를 참고합니다.
 
 ---
+- [K3S 클러스터 자동 프로비저닝 가이드 (k3sup)](#k3s-클러스터-자동-프로비저닝-가이드-k3sup)
+  - [클러스터 구성](#클러스터-구성)
+    - [Multipass VM 관리 (로컬 테스트 환경, Multipass 설치 시)](#multipass-vm-관리-로컬-테스트-환경-multipass-설치-시)
+      - [VM 사양 설정 (사전 확인 및 수정)](#vm-사양-설정-사전-확인-및-수정)
+      - [VM 생성 및 관리](#vm-생성-및-관리)
+      - [hosts.env IP 업데이트](#hostsenv-ip-업데이트)
+    - [노드 요건](#노드-요건)
+  - [사전 요구사항](#사전-요구사항)
+  - [1. k3sup 설치](#1-k3sup-설치)
+  - [2. SSH 키 준비](#2-ssh-키-준비)
+  - [3. hosts.env 설정](#3-hostsenv-설정)
+  - [4. 전체 자동 실행](#4-전체-자동-실행)
+  - [5. 단계별 실행](#5-단계별-실행)
+    - [5.1 사전 준비 (전 노드)](#51-사전-준비-전-노드)
+    - [5.2 첫 번째 Master 초기화](#52-첫-번째-master-초기화)
+    - [5.3 추가 Master 조인](#53-추가-master-조인)
+    - [5.4 etcd 스냅샷 보관 설정](#54-etcd-스냅샷-보관-설정)
+    - [5.5 Worker 조인](#55-worker-조인)
+    - [5.6 Post-setup](#56-post-setup)
+    - [5.7 Addon 설치](#57-addon-설치)
+  - [6. 설치 확인](#6-설치-확인)
+  - [7. 클러스터 검증 (Nginx 테스트)](#7-클러스터-검증-nginx-테스트)
+  - [8. 파일 구조](#8-파일-구조)
+
+
 
 ## 클러스터 구성
 
