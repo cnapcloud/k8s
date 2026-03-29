@@ -1,0 +1,30 @@
+# 업데이트 체크 주기 (매주 월,수 18:00)
+scheduler_cron_expression: "0 0 18 * * Mon,Wed *"
+
+# 업데이트 완료 후 로드밸런서에서 제외되는 대기 시간 (초)
+exclude_from_lb_wait_time_in_sec: "180"
+
+# 동시 업데이트 최대 노드 수
+max_concurrent_updates: "1"
+
+# 배포 노드 선택
+placement:
+  controller:
+    nodeSelector:
+      node-role.kubernetes.io/system: 'true'
+    tolerations:
+    - key: node-role.kubernetes.io/system
+      effect: NoSchedule
+
+  api-server:
+    nodeSelector:
+      node-role.kubernetes.io/system: 'true'
+    tolerations:
+    - key: node-role.kubernetes.io/system
+      effect: NoSchedule
+
+# Prometheus ServiceMonitor 활성화
+prometheus:
+  controller:
+    serviceMonitor:
+      enabled: true

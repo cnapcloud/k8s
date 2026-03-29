@@ -1,0 +1,81 @@
+nameOverride: ""
+fullnameOverride: cluster-autoscaler
+
+image:
+  repository: registry.k8s.io/autoscaling/cluster-autoscaler
+  tag: v1.28.2
+  pullPolicy: IfNotPresent
+
+replicaCount: 2
+
+# Cluster Autoscaler 설정
+cloudProvider: aws
+awsRegion: ap-northeast-2  # 서울 리전 (필요시 변경)
+
+# AWS IAM Role (IRSA)
+rbac:
+  create: true
+  serviceAccount:
+    create: true
+    name: cluster-autoscaler
+    annotations:
+      eks.amazonaws.com/role-arn: "arn:aws:iam::xxxxxxxxxxxx:role/eks-stg-cluster-autoscaler-xxxxxxxxxxxxxxxxxxxxxxxxxxx"
+
+# ASG 자동 발견
+autoDiscovery:
+  clusterName: eks-stg
+  enabled: true
+  tags:
+    - k8s.io/cluster-autoscaler/enabled
+    - k8s.io/cluster-autoscaler/{{ .Values.autoDiscovery.clusterName }}
+
+# 핵심 Autoscaling 설정
+extraArgs:
+  scan-interval: 20s                             # 20초마다 스캔
+  max-node-provision-time: 15m                   # 노드 프로비저닝 최대 15분
+  
+  max-empty-bulk-delete: 1                       # 한 번에 빈 노드 1개씩만 삭제
+  scale-down-delay-after-delete: 2m30s           # 노드 삭제 후 2.5분 대기 (다음 삭제까지)
+  
+  scale-down-enabled: true                       # Scale down 활성화
+  scale-down-utilization-threshold: 0.5          # CPU 50% 이하면 scale down 대상
+  scale-down-unneeded-time: 10m                  # 10분간 불필요하면 제거
+  scale-down-unready-time: 20m                   # Unready 노드 20분 후 제거
+  scale-down-delay-after-add: 10m                # 노드 추가 후 10분간 scale down 금지
+  scale-down-delay-after-failure: 3m             # Scale down 실패 후 3분 대기
+  
+  balance-similar-node-groups: true              # 유사한 ASG 간 밸런싱
+  skip-nodes-with-system-pods: false             # kube-system Pod 있어도 제거 가능
+  skip-nodes-with-local-storage: false           # emptyDir 있어도 제거 가능
+  
+  expander: least-waste                          # 리소스 낭비가 가장 적은 ASG 선택
+
+priorityClassName: system-cluster-critical
+
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values:
+                  - aws-cluster-autoscaler
+          topologyKey: kubernetes.io/hostname
+
+nodeSelector:
+  node-role.kubernetes.io/system: 'true'
+
+tolerations:
+- key: node-role.kubernetes.io/system
+  effect: NoSchedule
+
+serviceMonitor:
+  enabled: true
+  interval: 30s
+  namespace: kube-system
+  selector:
+    prometheus: main
+

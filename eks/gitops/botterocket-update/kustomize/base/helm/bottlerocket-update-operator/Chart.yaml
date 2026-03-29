@@ -1,0 +1,10 @@
+apiVersion: v2
+appVersion: 1.6.0
+description: A Helm chart for the Bottlerocket Update Operator
+home: https://github.com/bottlerocket-os/bottlerocket-update-operator
+icon: https://avatars.githubusercontent.com/u/61023959?s=200&v=4
+name: bottlerocket-update-operator
+sources:
+- https://github.com/bottlerocket-os/bottlerocket-update-operator
+type: application
+version: 1.6.0

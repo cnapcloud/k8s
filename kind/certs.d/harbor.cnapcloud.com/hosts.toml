@@ -1,0 +1,5 @@
+server = "https://harbor.cnapcloud.com"
+
+[host."https://harbor.cnapcloud.com"]
+  capabilities = ["pull", "resolve"]
+  skip_verify = true

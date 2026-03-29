@@ -1,0 +1,5 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+bases:
+  - ../../base
+# stg 환경에 맞는 패치, config, values 파일을 여기에 추가

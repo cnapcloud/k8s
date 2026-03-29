@@ -1,0 +1,14 @@
+nodeSelector:
+  node-role.kubernetes.io/system: 'true'
+
+tolerations:
+- key: node-role.kubernetes.io/system
+  effect: NoSchedule
+  
+prometheus:
+  enabled: true
+  servicemonitor:
+    enabled: true  
+    namespace: security
+    labels:
+      prometheus: main

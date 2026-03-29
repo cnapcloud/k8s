@@ -1,0 +1,16 @@
+controller:
+  publishService:
+    enabled: false
+  hostPort:
+    enabled: true
+  nodeSelector:
+    ingress-ready: "true"
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+  extraArgs:
+    publish-status-address: "localhost"
+  config:
+    allow-snippet-annotations: "true"
+    annotations-risk-level: "Critical"

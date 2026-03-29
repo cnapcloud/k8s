@@ -1,0 +1,20 @@
+dnsPolicy: Default
+
+settings:
+  clusterName: eks-dev
+  interruptionQueue: Karpenter-eks-dev
+
+webhook:
+  enabled: false
+
+nodeSelector:
+  node-role.kubernetes.io/system: 'true'
+
+tolerations:
+- key: node-role.kubernetes.io/system
+  effect: NoSchedule
+  
+serviceMonitor:
+  enabled: true  
+  additionalLabels:
+    prometheus: main

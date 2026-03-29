@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: buffer-node
+spec:
+  replicas: 2  # 항상 2개 노드 분량의 여유 확보
+  selector:
+    matchLabels:
+      app: buffer-node   # 반드시 template.labels와 일치
+  template:
+    metadata:
+      labels:
+        app: buffer-node
+      annotations:
+        karpenter.sh/do-not-disrupt: "true"         
+    spec:
+      priorityClassName: buffer-priority
+      containers:
+      - name: pause
+        image: registry.k8s.io/pause:3.9
+        resources:
+          requests:
+            cpu: 1500m
+            memory: 3Gi
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchLabels:
+                app: buffer-node
+            topologyKey: kubernetes.io/hostname

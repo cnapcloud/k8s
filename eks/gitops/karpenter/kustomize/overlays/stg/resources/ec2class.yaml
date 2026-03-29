@@ -1,0 +1,16 @@
+apiVersion: karpenter.k8s.aws/v1
+kind: EC2NodeClass
+metadata:
+  name: default
+spec:
+  amiSelectorTerms:
+    - alias: bottlerocket@latest
+  role: eks-stg
+  subnetSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: eks-stg
+  securityGroupSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: eks-stg
+  tags:
+    karpenter.sh/discovery: eks-stg

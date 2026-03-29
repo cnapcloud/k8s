@@ -1,0 +1,48 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Helm chart for Bottlerocket Update Operator
+generators:
+  - |-
+    apiVersion: builtin
+    kind: HelmChartInflationGenerator
+    metadata:
+      name: bottlerocket-shadow
+    name: bottlerocket-shadow
+    chartHome: ./helm
+    chart: bottlerocket-shadow
+    releaseName: bottlerocket-shadow
+    includeCRDs: true
+    namespace: eks-infra
+  - |-
+    apiVersion: builtin
+    kind: HelmChartInflationGenerator
+    metadata:
+      name: bottlerocket-update-operator
+    name: bottlerocket-update-operator
+    chartHome: ./helm
+    chart: bottlerocket-update-operator
+    releaseName: bottlerocket-update-operator
+    valuesFile: ./helm/values.yaml
+    includeCRDs: true
+    namespace: eks-infra		
+
+patches:
+- target:
+    kind: ServiceMonitor
+  patch: |-
+    - op: add
+      path: /metadata/labels/prometheus
+      value: main
+- target:
+    kind: DaemonSet
+    name: brupop-agent
+  patch: |-
+    - op: add
+      path: /spec/template/spec/affinity/nodeAffinity/requiredDuringSchedulingIgnoredDuringExecution/nodeSelectorTerms/-
+      value:
+        matchExpressions:
+          - key: node-role.bottlerocket-update
+            operator: In
+            values:
+              - "true"
