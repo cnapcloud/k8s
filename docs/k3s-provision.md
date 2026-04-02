@@ -152,6 +152,9 @@ export PATH="$HOME/.local/bin:$PATH"
 
 모든 노드에 패스워드 없이 접근할 수 있는 SSH 키가 필요합니다.
 
+> 방법 A(Multipass 자동 구성)에서는 `provision/tools/multipass.sh create` 실행 시 공개키가 각 VM에 자동 배포되므로 이 단계를 생략할 수 있습니다.
+> 방법 B(수동 구성)에서만 아래 절차를 수행합니다.
+
 **키가 없는 경우 생성:**
 
 ```bash
