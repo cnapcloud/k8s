@@ -206,6 +206,9 @@ sudo curl -sfL https://get.K3s.io | sh -s - server \
   --node-taint node-role.kubernetes.io/control-plane=:NoSchedule \
   --kube-scheduler-arg=bind-address=0.0.0.0 \
   --kube-scheduler-arg=authorization-always-allow-paths=/metrics \
+  --kube-controller-manager-arg=bind-address=0.0.0.0 \
+  --kube-controller-manager-arg=authorization-always-allow-paths=/metrics \
+  --kube-proxy-arg=metrics-bind-address=0.0.0.0:10249 \
   --kubelet-arg=kube-reserved=cpu=500m,memory=1Gi \
   --kubelet-arg=system-reserved=cpu=200m,memory=256Mi \
   --kubelet-arg=eviction-hard=memory.available<500Mi,nodefs.available<10%,imagefs.available<10%,nodefs.inodesFree<5% \
@@ -234,6 +237,9 @@ sudo curl -sfL https://get.K3s.io | K3s_TOKEN="<MASTER01_TOKEN>" sh -s - server 
   --node-taint node-role.kubernetes.io/control-plane=:NoSchedule \
   --kube-scheduler-arg=bind-address=0.0.0.0 \
   --kube-scheduler-arg=authorization-always-allow-paths=/metrics \
+  --kube-controller-manager-arg=bind-address=0.0.0.0 \
+  --kube-controller-manager-arg=authorization-always-allow-paths=/metrics \
+  --kube-proxy-arg=metrics-bind-address=0.0.0.0:10249 \
   --kubelet-arg=kube-reserved=cpu=500m,memory=1Gi \
   --kubelet-arg=system-reserved=cpu=200m,memory=256Mi \
   --kubelet-arg=eviction-hard=memory.available<500Mi,nodefs.available<10%,imagefs.available<10%,nodefs.inodesFree<5% \
@@ -297,6 +303,7 @@ sudo du -sh /var/lib/rancher/K3s/server/db/snapshots/
 ```bash
 sudo curl -sfL https://get.K3s.io | K3s_TOKEN="<MASTER01_TOKEN>" sh -s - agent \
   --server https://$API_SERVER_IP:6443 \
+  --kube-proxy-arg=metrics-bind-address=0.0.0.0:10249 \
   --kubelet-arg=kube-reserved=cpu=200m,memory=256Mi \
   --kubelet-arg=system-reserved=cpu=200m,memory=256Mi \
   --kubelet-arg=eviction-hard=memory.available<500Mi,nodefs.available<10%,imagefs.available<10%,nodefs.inodesFree<5% \
@@ -305,6 +312,8 @@ sudo curl -sfL https://get.K3s.io | K3s_TOKEN="<MASTER01_TOKEN>" sh -s - agent \
   --kubelet-arg=image-gc-high-threshold=80 \
   --kubelet-arg=image-gc-low-threshold=70
 ```
+
+> 워커 노드에는 `kube-scheduler-arg`, `kube-controller-manager-arg`를 추가하지 않습니다.
 
 > 16GB 노드의 경우 `system-reserved`를 `memory=512Mi`, `eviction-hard`를 `memory.available<1Gi`로 변경합니다.
 
@@ -649,13 +658,16 @@ curl http://test.cnapcloud.com
 
 ## 7. 메트릭 설정 (Prometheus 연동)
 
-K3s 내장 etcd 및 kube-scheduler의 메트릭을 Prometheus가 수집할 수 있도록 노출합니다.
+K3s 내장 etcd, kube-scheduler, kube-controller-manager, kube-proxy 메트릭을 Prometheus가 수집할 수 있도록 노출합니다.
 자동 프로저닝이나 초기 설치에 `--K3s-extra-args`에 메트릭 설정을 포함한 경우는 **7.2는 스킵**합니다.
 
 ```
 --etcd-expose-metrics
 --kube-scheduler-arg=bind-address=0.0.0.0
 --kube-scheduler-arg=authorization-always-allow-paths=/metrics
+--kube-controller-manager-arg=bind-address=0.0.0.0
+--kube-controller-manager-arg=authorization-always-allow-paths=/metrics
+--kube-proxy-arg=metrics-bind-address=0.0.0.0:10249
 ```
 
 ### 7.1 etcd 멤버 확인
@@ -668,24 +680,46 @@ sudo K3s kubectl get nodes
 
 수동으로 적용할 경우 `/etc/rancher/K3s/config.yaml`에 추가 후 재시작합니다.
 
+Master 노드 설정 (`k3s`):
+
 ```yaml
 etcd-expose-metrics: true
 kube-scheduler-arg:
   - "bind-address=0.0.0.0"
   - "authorization-always-allow-paths=/metrics"
+kube-controller-manager-arg:
+  - "bind-address=0.0.0.0"
+  - "authorization-always-allow-paths=/metrics"
+kube-proxy-arg:
+  - "metrics-bind-address=0.0.0.0:10249"
 ```
 
 ```bash
 sudo systemctl restart K3s
 ```
 
-> **포트**: etcd 메트릭 **2381**, kube-scheduler 메트릭 **10259** (HTTPS)
+Worker 노드 설정 (`k3s-agent`):
+
+```yaml
+kube-proxy-arg:
+  - "metrics-bind-address=0.0.0.0:10249"
+```
+
+```bash
+sudo systemctl restart K3s-agent
+```
+
+> 워커 노드는 kube-controller-manager, kube-scheduler 설정이 필요하지 않습니다.
+
+> **포트**: etcd 메트릭 **2381**, kube-scheduler 메트릭 **10259** (HTTPS), kube-controller-manager 메트릭 **10257** (HTTPS), kube-proxy 메트릭 **10249** (HTTP)
 
 ### 7.3 메트릭 노출 확인
 
 ```bash
 curl -L http://<MASTER_IP>:2381/metrics | head -n 10
 curl -k https://<MASTER_IP>:10259/metrics | head -n 10
+curl -k https://<MASTER_IP>:10257/metrics | head -n 10
+curl -L http://<MASTER_IP>:10249/metrics | head -n 10
 ```
 
 출력 예시:
@@ -709,6 +743,24 @@ scrape_configs:
   - job_name: 'K3s-etcd'
     static_configs:
       - targets: ['<MASTER_IP>:2381']
+
+  - job_name: 'K3s-kube-scheduler'
+    scheme: https
+    tls_config:
+      insecure_skip_verify: true
+    static_configs:
+      - targets: ['<MASTER_IP>:10259']
+
+  - job_name: 'K3s-kube-controller-manager'
+    scheme: https
+    tls_config:
+      insecure_skip_verify: true
+    static_configs:
+      - targets: ['<MASTER_IP>:10257']
+
+  - job_name: 'K3s-kube-proxy'
+    static_configs:
+      - targets: ['<MASTER_IP>:10249']
 ```
 
 ## 8. 최종 상태 확인

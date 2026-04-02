@@ -27,6 +27,8 @@ for ip in "${WORKERS[@]}"; do
       --kubelet-arg=image-gc-high-threshold=80 \
       --kubelet-arg=image-gc-low-threshold=70"
 
+  KUBE_PROXY_ARGS="--kube-proxy-arg=metrics-bind-address=0.0.0.0:10249"
+
   if [ "$RAM_GB" -le 8 ]; then
     KUBELET_ARGS="--kubelet-arg=kube-reserved=cpu=200m,memory=256Mi \
       --kubelet-arg=system-reserved=cpu=200m,memory=256Mi \
@@ -47,7 +49,7 @@ for ip in "${WORKERS[@]}"; do
     --ssh-key "$SSH_KEY" \
     --server-ip "$API_SERVER_IP" \
     --server-user "$SSH_USER" \
-    --k3s-extra-args "$KUBELET_ARGS" \
+    --k3s-extra-args "$KUBE_PROXY_ARGS $KUBELET_ARGS" \
     ${K3S_VERSION:+--k3s-version "$K3S_VERSION"}
 
   echo "[worker-join] $ip joined."

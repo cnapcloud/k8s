@@ -53,6 +53,9 @@ for ip in "${ADDITIONAL_MASTERS[@]}"; do
       --node-taint node-role.kubernetes.io/control-plane=:NoSchedule \
       --kube-scheduler-arg=bind-address=0.0.0.0 \
       --kube-scheduler-arg=authorization-always-allow-paths=/metrics \
+      --kube-controller-manager-arg=bind-address=0.0.0.0 \
+      --kube-controller-manager-arg=authorization-always-allow-paths=/metrics \
+      --kube-proxy-arg=metrics-bind-address=0.0.0.0:10249 \
       $KUBELET_ARGS" \
     ${K3S_VERSION:+--k3s-version "$K3S_VERSION"}
 
