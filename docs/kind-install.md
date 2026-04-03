@@ -26,7 +26,12 @@
     - [5.3 PVC 및 Pod 예제](#53-pvc-및-pod-예제)
     - [5.4 Ingress 예제](#54-ingress-예제)
   - [6. 클러스터 삭제](#6-클러스터-삭제)
-  - [7. 참고 자료](#7-참고-자료)
+  - [7. 트러블슈팅](#7-트러블슈팅)
+    - [7.1 증상](#71-증상)
+    - [7.2 즉시 조치 (잔여 buildkitd 프로세스 제거)](#72-즉시-조치-잔여-buildkitd-프로세스-제거)
+    - [7.3 원인 분석 (왜 좀비처럼 남는가)](#73-원인-분석-왜-좀비처럼-남는가)
+    - [7.4 재발 방지](#74-재발-방지)
+  - [8. 참고 자료](#8-참고-자료)
 
 이 문서는 ARM64 Linux 환경에서 Kind(Kubernetes in Docker)를 사용하여 로컬 Kubernetes 클러스터를 빠르게 설치하고 설정하는 **수동 설치 가이드**입니다.
 
@@ -320,7 +325,124 @@ kubectl apply -f examples/ingress.yaml
 kind delete cluster --name kind
 ```
 
-## 7. 참고 자료
+## 7. 트러블슈팅
+
+### 7.1 증상
+
+- 특정 worker 노드에서 `buildkitd`가 종료되지 않고 남아 포트(예: `1234`)를 계속 점유함
+- BuildKit Pod가 `CrashLoopBackOff`로 반복 재시작됨
+- `k3s-agent` 재시작 이후에도 `containerd-shim` 프로세스가 남아 있다는 systemd 로그가 확인됨
+
+예시 로그:
+
+```text
+Error syncing pod ... failed to "StartContainer" for "buildkitd" with CrashLoopBackOff
+k3s-agent.service: Unit process XXXX (containerd-shim) remains running after unit stopped.
+```
+
+### 7.2 즉시 조치 (잔여 buildkitd 프로세스 제거)
+
+1) 모든 노드에서 잔여 `buildkitd` 확인:
+
+```bash
+for ip in 192.168.0.106 192.168.0.107 192.168.0.108 192.168.0.109; do
+  echo "=== $ip ==="
+  ssh -o StrictHostKeyChecking=no ubuntu@$ip "ps aux | grep buildkitd | grep -v grep || echo 'clean'"
+done
+```
+
+2) 남아 있는 PID 종료:
+
+```bash
+sudo kill <PID>
+# 필요 시 강제 종료
+sudo kill -9 <PID>
+```
+
+3) Pod 상태 재확인:
+
+```bash
+kubectl -n cicd get pod -o wide | grep buildkitd
+kubectl -n cicd describe pod <buildkitd-pod-name>
+```
+
+### 7.3 원인 분석 (왜 좀비처럼 남는가)
+
+이번 케이스의 핵심 트리거는 `k3s-agent`의 수동 재시작이었습니다.
+
+```text
+sudo systemctl restart k3s-agent
+```
+
+재시작 시점에 다음 로그가 확인되면, 이전 실행의 하위 프로세스(`containerd-shim`)가 정리되지 않은 상태입니다.
+
+```text
+k3s-agent.service: Unit process XXXX (containerd-shim) remains running after unit stopped.
+k3s-agent.service: This usually indicates unclean termination of a previous run...
+```
+
+동작 흐름:
+
+1. `k3s-agent` 재시작
+2. `k3s-agent` 메인 프로세스는 내려가지만 일부 `containerd-shim`이 잔존
+3. 해당 shim이 관리하던 `buildkitd` 프로세스가 호스트에 남아 포트 점유 지속
+4. 새로 올라오는 `buildkitd` 컨테이너가 충돌하며 `CrashLoopBackOff`
+
+즉, 문제의 본질은 Pod 자체보다는 **서비스 재시작 시 런타임 하위 프로세스 정리 불완전**입니다.
+
+### 7.4 재발 방지
+
+- `k3s-agent` 재시작 전후로 잔여 `containerd-shim`/`buildkitd`를 점검합니다.
+- 점검 명령:
+
+```bash
+ps -ef | grep -E 'containerd-shim|buildkitd' | grep -v grep
+```
+
+- 운영 중 잦은 `k3s-agent` 재시작을 피하고, 불가피하면 재시작 직후 잔여 프로세스 확인 절차를 표준화합니다.
+- 필요 시 `k3s-agent` systemd 설정의 `KillMode`를 검토하여, 재시작 시 cgroup 하위 프로세스 정리 정책을 명확히 합니다.
+
+`KillMode`별 동작 요약:
+
+| 항목 | `KillMode=process` (현재) | `KillMode=control-group` (변경 후) |
+|---|---|---|
+| `k3s-agent` 재시작 시 파드 | 그대로 유지 | 전부 재시작 |
+| 좀비 프로세스 | 남음 (이번 문제) | 남지 않음 |
+
+아래는 `KillMode=control-group` 적용 예시입니다.
+
+```bash
+# 1) 현재 설정 확인
+sudo systemctl cat k3s-agent | grep -i KillMode || true
+
+# 2) systemd override 파일 생성
+sudo mkdir -p /etc/systemd/system/k3s-agent.service.d
+cat <<'EOF' | sudo tee /etc/systemd/system/k3s-agent.service.d/override.conf
+[Service]
+KillMode=control-group
+EOF
+
+# 3) 반영
+sudo systemctl daemon-reload
+sudo systemctl restart k3s-agent
+
+# 4) 적용 확인
+sudo systemctl show k3s-agent -p KillMode
+```
+
+롤백이 필요하면 아래 명령으로 원복할 수 있습니다.
+
+```bash
+sudo rm -f /etc/systemd/system/k3s-agent.service.d/override.conf
+sudo systemctl daemon-reload
+sudo systemctl restart k3s-agent
+```
+
+> 주의: `k3s-agent` 재시작 시 해당 노드의 워크로드가 일시적으로 영향받을 수 있으므로, 점검 시간대에 순차 적용을 권장합니다.
+>
+> 
+
+## 8. 참고 자료
 
 - [Kind 공식 문서](https://kind.sigs.k8s.io/)
 - [Kubernetes kubectl](https://kubernetes.io/docs/reference/kubectl/)

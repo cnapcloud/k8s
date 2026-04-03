@@ -695,7 +695,7 @@ kube-proxy-arg:
 ```
 
 ```bash
-sudo systemctl restart K3s
+sudo systemctl restart k3s
 ```
 
 Worker 노드 설정 (`k3s-agent`):
