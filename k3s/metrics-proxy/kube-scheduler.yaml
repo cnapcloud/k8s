@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kube-scheduler-metrics-proxy
+  namespace: kube-system
+  labels:
+    k8s-app: kube-scheduler-proxy
+    component: kube-scheduler # 서비스가 찾을 라벨 추가
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      component: kube-scheduler
+  template:
+    metadata:
+      labels:
+        component: kube-scheduler
+    spec:
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: "true"
+      tolerations:
+      - key: "node-role.kubernetes.io/control-plane"
+        operator: "Exists"
+        effect: "NoSchedule"
+      containers:
+      - name: proxy
+        image: alpine/socat
+        env:
+        - name: SCHEDULER_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.hostIP
+        args:
+        - tcp-listen:10259,fork,reuseaddr
+        - tcp:$(SCHEDULER_IP):10259
+        ports:
+        - containerPort: 10259
+          name: http-metrics

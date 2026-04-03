@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: kube-proxy-metrics-proxy
+  namespace: kube-system
+  labels:
+    k8s-app: kube-proxy
+    component: kube-proxy # 서비스가 찾을 라벨 추가
+spec:
+  selector:
+    matchLabels:
+      k8s-app: kube-proxy
+  template:
+    metadata:
+      labels:
+        k8s-app: kube-proxy
+        component: kube-proxy
+    spec:
+      tolerations:
+      - operator: "Exists"
+        effect: "NoSchedule"
+      - operator: "Exists"
+        effect: "NoExecute"
+      containers:
+      - name: proxy
+        image: alpine/socat
+        env:
+        - name: proxy_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.hostIP
+        args:
+        - tcp-listen:10249,fork,reuseaddr
+        - tcp:$(proxy_IP):10249
+        ports:
+        - containerPort: 10249
+          name: http-metrics

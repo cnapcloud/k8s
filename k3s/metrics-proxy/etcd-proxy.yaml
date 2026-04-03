@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: etcd-metrics-proxy
+  namespace: kube-system
+  labels:
+    k8s-app: etcd-proxy
+    component: etcd # 서비스가 찾을 라벨 추가
+spec:
+  selector:
+    matchLabels:
+      component: etcd
+  template:
+    metadata:
+      labels:
+        component: etcd
+    spec:
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: "true"
+      tolerations:
+      - key: "node-role.kubernetes.io/control-plane"
+        operator: "Exists"
+        effect: "NoSchedule"
+      containers:
+      - name: proxy
+        image: alpine/socat
+        env:
+        - name: proxy_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.hostIP
+        args:
+        - tcp-listen:2381,fork,reuseaddr
+        - tcp:$(proxy_IP):2381
+        ports:
+        - containerPort: 2381
+          name: http-metrics
