@@ -196,7 +196,7 @@ API_SERVER_IP="<VIP 또는 MASTER01_IP>"
 
 ```bash
 # master-1 에서 실행
-sudo curl -sfL https://get.K3s.io | sh -s - server \
+sudo curl -sfL https://get.k3s.io | sh -s - server \
   --cluster-init \
   --tls-san=$API_SERVER_IP \
   --disable=traefik \
@@ -218,7 +218,7 @@ sudo curl -sfL https://get.K3s.io | sh -s - server \
   --kubelet-arg=image-gc-low-threshold=70
 
 # 토큰 조회 (master-2, master-3 조인 시 사용)
-sudo cat /var/lib/rancher/K3s/server/node-token
+sudo cat /var/lib/rancher/k3s/server/node-token
 # 예: K10ea6ad1b45...::server:7604d858...
 ```
 
@@ -285,7 +285,7 @@ sudo systemctl restart K3s
 
 ```bash
 # 현재 스냅샷 목록
-sudo K3s etcd-snapshot ls
+sudo k3s etcd-snapshot ls
 
 # 스냅샷 디렉터리 크기 확인
 sudo du -sh /var/lib/rancher/K3s/server/db/snapshots/
@@ -301,12 +301,12 @@ sudo du -sh /var/lib/rancher/K3s/server/db/snapshots/
 각 워커 노드(3개)에서 아래 명령어를 실행합니다. (TOKEN을 환경에 맞게 수정)
 
 ```bash
-sudo curl -sfL https://get.K3s.io | K3s_TOKEN="<MASTER01_TOKEN>" sh -s - agent \
+sudo curl -sfL https://get.k3s.io | K3S_TOKEN="<MASTER01_TOKEN>" sh -s - agent \
   --server https://$API_SERVER_IP:6443 \
   --kube-proxy-arg=metrics-bind-address=0.0.0.0:10249 \
   --kubelet-arg=kube-reserved=cpu=200m,memory=256Mi \
   --kubelet-arg=system-reserved=cpu=200m,memory=256Mi \
-  --kubelet-arg=eviction-hard=memory.available<500Mi,nodefs.available<10%,imagefs.available<10%,nodefs.inodesFree<5% \
+  --kubelet-arg="eviction-hard=memory.available<500Mi,nodefs.available<10%,imagefs.available<10%,nodefs.inodesFree<5%" \
   --kubelet-arg=container-log-max-size=10Mi \
   --kubelet-arg=container-log-max-files=3 \
   --kubelet-arg=image-gc-high-threshold=80 \
@@ -321,7 +321,7 @@ sudo curl -sfL https://get.K3s.io | K3s_TOKEN="<MASTER01_TOKEN>" sh -s - agent \
 
 ```bash
 mkdir -p ~/.kube
-sudo cp /etc/rancher/K3s/K3s.yaml ~/.kube/config
+sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
 sudo chown $USER:$USER ~/.kube/config
 
 # 환경 변수 및 자동 완성 적용
@@ -375,12 +375,12 @@ kubectl get nodes
 
 ```
 NAME       STATUS   ROLES                  AGE   VERSION
-master-1   Ready    control-plane,etcd     44h   v1.34.5+K3s1
-master-2   Ready    control-plane,etcd     43h   v1.34.5+K3s1
-master-3   Ready    control-plane,etcd     43h   v1.34.5+K3s1
-worker-1   Ready    <none>                 23h   v1.34.5+K3s1
-worker-2   Ready    <none>                 23h   v1.34.5+K3s1
-worker-3   Ready    <none>                 22h   v1.34.5+K3s1
+master-1   Ready    control-plane,etcd     44h   v1.34.5+k3s1
+master-2   Ready    control-plane,etcd     43h   v1.34.5+k3s1
+master-3   Ready    control-plane,etcd     43h   v1.34.5+k3s1
+worker-1   Ready    <none>                 23h   v1.34.5+k3s1
+worker-2   Ready    <none>                 23h   v1.34.5+k3s1
+worker-3   Ready    <none>                 22h   v1.34.5+k3s1
 ```
 
 ## 3. NFS 서버 설치
@@ -658,8 +658,8 @@ curl http://test.cnapcloud.com
 
 ## 7. 메트릭 설정 (Prometheus 연동)
 
-K3s 내장 etcd, kube-scheduler, kube-controller-manager, kube-proxy 메트릭을 Prometheus가 수집할 수 있도록 노출합니다.
-자동 프로저닝이나 초기 설치에 `--K3s-extra-args`에 메트릭 설정을 포함한 경우는 **7.2는 스킵**합니다.
+k3s 내장 etcd, kube-scheduler, kube-controller-manager, kube-proxy 메트릭을 Prometheus가 수집할 수 있도록 노출합니다.
+자동 프로저닝이나 초기 설치에 `--k3s-extra-args`에 메트릭 설정을 포함한 경우는 **7.2는 스킵**합니다.
 
 ```
 --etcd-expose-metrics
@@ -673,12 +673,12 @@ K3s 내장 etcd, kube-scheduler, kube-controller-manager, kube-proxy 메트릭�
 ### 7.1 etcd 멤버 확인
 
 ```bash
-sudo K3s kubectl get nodes
+sudo k3s kubectl get nodes
 ```
 
 ### 7.2 메트릭 노출 설정
 
-수동으로 적용할 경우 `/etc/rancher/K3s/config.yaml`에 추가 후 재시작합니다.
+수동으로 적용할 경우 `/etc/rancher/k3s/config.yaml`에 추가 후 재시작합니다.
 
 Master 노드 설정 (`k3s`):
 
@@ -706,7 +706,7 @@ kube-proxy-arg:
 ```
 
 ```bash
-sudo systemctl restart K3s-agent
+sudo systemctl restart k3s-agent
 ```
 
 > 워커 노드는 kube-controller-manager, kube-scheduler 설정이 필요하지 않습니다.
@@ -740,25 +740,25 @@ Prometheus `prometheus.yml`에 아래 job을 추가합니다.
 
 ```yaml
 scrape_configs:
-  - job_name: 'K3s-etcd'
+  - job_name: 'k3s-etcd'
     static_configs:
       - targets: ['<MASTER_IP>:2381']
 
-  - job_name: 'K3s-kube-scheduler'
+  - job_name: 'k3s-kube-scheduler'
     scheme: https
     tls_config:
       insecure_skip_verify: true
     static_configs:
       - targets: ['<MASTER_IP>:10259']
 
-  - job_name: 'K3s-kube-controller-manager'
+  - job_name: 'k3s-kube-controller-manager'
     scheme: https
     tls_config:
       insecure_skip_verify: true
     static_configs:
       - targets: ['<MASTER_IP>:10257']
 
-  - job_name: 'K3s-kube-proxy'
+  - job_name: 'k3s-kube-proxy'
     static_configs:
       - targets: ['<MASTER_IP>:10249']
 ```
@@ -787,9 +787,9 @@ kubectl get ingress
 # 노드 전체 디스크 사용량
 df -h
 
-# K3s 데이터 디렉터리별 사용량
-sudo du -sh /var/lib/rancher/K3s/server/db/snapshots/   # etcd 스냅샷
-sudo du -sh /var/lib/rancher/K3s/agent/containerd/       # 컨테이너 이미지/레이어
+# k3s 데이터 디렉터리별 사용량
+sudo du -sh /var/lib/rancher/k3s/server/db/snapshots/   # etcd 스냅샷
+sudo du -sh /var/lib/rancher/k3s/agent/containerd/       # 컨테이너 이미지/레이어
 sudo du -sh /var/log/pods/                               # 컨테이너 로그 심볼릭 링크
 
 # journald 사용량
@@ -802,13 +802,13 @@ kubelet image GC가 자동 정리하지만 수동으로 즉시 정리가 필요�
 
 ```bash
 # 미사용 이미지 전체 삭제
-sudo K3s crictl rmi --prune
+sudo k3s crictl rmi --prune
 
 # 현재 이미지 목록 확인
-sudo K3s crictl images
+sudo k3s crictl images
 
 # 현재 실행 중인 컨테이너 확인
-sudo K3s crictl ps
+sudo k3s crictl ps
 ```
 
 ### 9.3 디스크 설정 전체 요약
@@ -855,14 +855,14 @@ sudo K3s crictl ps
 
 ## 부록 A. kubelet 파라미터 설치 후 적용
 
-설치 후 kubelet 파라미터를 변경해야 하는 경우 `/etc/rancher/K3s/config.yaml`에 추가하고 재시작합니다.
+설치 후 kubelet 파라미터를 변경해야 하는 경우 `/etc/rancher/k3s/config.yaml`에 추가하고 재시작합니다.
 Master와 Worker 모두 동일하게 적용하며, `kube-reserved` 값과 재시작 커맨드만 다릅니다.
 
 > Master: `kube-reserved=cpu=500m,memory=1Gi` — 컨트롤 플레인 컴포넌트(etcd, API server, scheduler 등)가 함께 동작하므로 더 많이 예약
 > Worker: `kube-reserved=cpu=200m,memory=256Mi` — 워크로드(pod)만 실행하므로 예약량 축소
 
 ```bash
-sudo tee -a /etc/rancher/K3s/config.yaml <<'EOF'
+sudo tee -a /etc/rancher/k3s/config.yaml <<'EOF'
 
 kubelet-arg:
   - "kube-reserved=cpu=500m,memory=1Gi"    # master: 500m/1Gi | worker: 200m/256Mi
@@ -875,9 +875,9 @@ kubelet-arg:
 EOF
 
 # master
-sudo systemctl restart K3s
+sudo systemctl restart k3s
 # worker
-sudo systemctl restart K3s-agent
+sudo systemctl restart k3s-agent
 ```
 
 > 16GB 노드의 경우 `system-reserved`를 `memory=512Mi`, `eviction-hard`를 `memory.available<1Gi`로 변경합니다.
@@ -885,7 +885,7 @@ sudo systemctl restart K3s-agent
 설정 적용 확인:
 
 ```bash
-sudo cat /proc/$(pgrep -f "K3s server")/cmdline | tr '\0' '\n' | grep kubelet
+sudo cat /proc/$(pgrep -f "k3s server")/cmdline | tr '\0' '\n' | grep kubelet
 ```
 
 **kubelet 기본값과 운영 설정 비교**
