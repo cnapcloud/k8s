@@ -7,9 +7,8 @@ source "$SCRIPT_DIR/../hosts.env"
 
 SSH_OPTS="-i $SSH_KEY -o StrictHostKeyChecking=no -o ConnectTimeout=10"
 
-ADDITIONAL_MASTERS=()
-[ -n "$MASTER02_IP" ] && ADDITIONAL_MASTERS+=("$MASTER02_IP")
-[ -n "$MASTER03_IP" ] && ADDITIONAL_MASTERS+=("$MASTER03_IP")
+# Exclude the first master, which is already initialized
+ADDITIONAL_MASTERS=("${MASTER_IPS[@]:1}")
 
 if [ ${#ADDITIONAL_MASTERS[@]} -eq 0 ]; then
   echo "[master-join] Single master mode — skipping."
@@ -49,6 +48,7 @@ for ip in "${ADDITIONAL_MASTERS[@]}"; do
     --server-user "$SSH_USER" \
     --server \
     --k3s-extra-args "--disable=traefik --disable=servicelb --flannel-backend=vxlan \
+      --flannel-iface=${FLANNEL_IFACE} \
       --etcd-expose-metrics \
       --node-taint node-role.kubernetes.io/control-plane=:NoSchedule \
       --kube-scheduler-arg=bind-address=0.0.0.0 \

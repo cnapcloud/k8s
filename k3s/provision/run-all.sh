@@ -6,10 +6,29 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "============================================================"
 echo " K3S Cluster Provisioning"
-echo " Edit hosts.env before running this script."
 echo "============================================================"
 echo ""
 
+# --- Select configuration ---
+PS3="Select configuration: "
+options=("standalone" "ha")
+select opt in "${options[@]}"; do
+  case $opt in
+    "standalone")
+      echo "Using standalone configuration (hosts-sta.env)"
+      cp "$SCRIPT_DIR/hosts-sta.env" "$SCRIPT_DIR/hosts.env"
+      break
+      ;;
+    "ha")
+      echo "Using HA configuration (hosts-ha.env)"
+      cp "$SCRIPT_DIR/hosts-ha.env" "$SCRIPT_DIR/hosts.env"
+      break
+      ;;
+    *) echo "Invalid option $REPLY";;
+  esac
+done
+
+echo ""
 read -rp "hosts.env configured? Press Enter to continue (Ctrl+C to cancel) ..."
 
 STEPS=(

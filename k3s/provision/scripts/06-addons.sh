@@ -90,6 +90,8 @@ metadata:
 spec:
   ipAddressPools:
     - ip-pool
+  interfaces:
+    - $METALLB_INTERFACE
 EOF
 
 echo "[addons] MetalLB installed."

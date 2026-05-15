@@ -21,9 +21,9 @@ if ! command -v k3sup &>/dev/null; then
 fi
 
 # --- detect node RAM and set kubelet-args ---
-RAM_GB=$(ssh $SSH_OPTS "$SSH_USER@$MASTER01_IP" \
+RAM_GB=$(ssh $SSH_OPTS "$SSH_USER@${MASTER_IPS[0]}" \
   "grep MemTotal /proc/meminfo | awk '{print int(\$2/1024/1024)}'")
-echo "[master-init] $MASTER01_IP RAM: ${RAM_GB}GB"
+echo "[master-init] ${MASTER_IPS[0]} RAM: ${RAM_GB}GB"
 
 LOG_ARGS="--kubelet-arg=container-log-max-size=10Mi \
     --kubelet-arg=container-log-max-files=3 \
@@ -42,9 +42,10 @@ else
     $LOG_ARGS"
 fi
 
-echo "[master-init] Initializing master01 ($MASTER01_IP) ..."
+echo "[master-init] Initializing master01 (${MASTER_IPS[0]}) ..."
 
 K3S_ARGS="--disable=traefik --disable=servicelb --flannel-backend=vxlan \
+  --flannel-iface=${FLANNEL_IFACE} \
   --etcd-expose-metrics \
   --tls-san=${API_SERVER_IP} \
   --node-taint node-role.kubernetes.io/control-plane=:NoSchedule \
@@ -56,7 +57,7 @@ K3S_ARGS="--disable=traefik --disable=servicelb --flannel-backend=vxlan \
   ${KUBELET_ARGS}"
 
 k3sup install \
-  --ip "$MASTER01_IP" \
+  --ip "${MASTER_IPS[0]}" \
   --user "$SSH_USER" \
   --ssh-key "$SSH_KEY" \
   --cluster \
@@ -69,14 +70,14 @@ KUBECONFIG="$HOME/.kube/k3s-config"
 
 # k3sup returns once k3s process starts, but RBAC bootstrap is not yet complete.
 # Wait until the node registers with the API server, then wait for Ready.
-echo "[master-init] Waiting for $MASTER01_NODE to register..."
+echo "[master-init] Waiting for ${MASTER_NODES[0]} to register..."
 for i in $(seq 1 60); do
-  kubectl --kubeconfig="$KUBECONFIG" get node "$MASTER01_NODE" &>/dev/null && break
+  kubectl --kubeconfig="$KUBECONFIG" get node "${MASTER_NODES[0]}" &>/dev/null && break
   sleep 3
 done
 
-echo "[master-init] Waiting for $MASTER01_NODE to be Ready..."
-kubectl --kubeconfig="$KUBECONFIG" wait node/"$MASTER01_NODE" \
+echo "[master-init] Waiting for ${MASTER_NODES[0]} to be Ready..."
+kubectl --kubeconfig="$KUBECONFIG" wait node/"${MASTER_NODES[0]}" \
   --for=condition=Ready --timeout=180s
 
 echo ""

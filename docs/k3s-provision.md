@@ -10,7 +10,7 @@
     - [방법 B: 수동 구성 (실제 서버)](#방법-b-수동-구성-실제-서버)
   - [2. k3sup 설치](#2-k3sup-설치)
   - [3. SSH 키 준비](#3-ssh-키-준비)
-  - [4. hosts.env 설정](#4-hostsenv-설정)
+  - [4. 설정](#4-설정)
   - [5. 전체 자동 실행](#5-전체-자동-실행)
   - [6. 단계별 실행](#6-단계별-실행)
     - [6.1 사전 준비 (전 노드)](#61-사전-준비-전-노드)
@@ -43,7 +43,7 @@ macOS에서 Multipass로 로컬 VM을 자동 생성합니다. 프로비저닝 �
 │  Local macOS (k3sup)                               │
 │                                                    │
 │  [Create Node - Multipass]                         │
-│    tools/multipass.sh create                       │
+│  provision/tools/multipass.sh create                       │
 │                                                    │
 │  provision/run-all.sh                              │
 │    ├── scripts/01-prereq.sh   → SSH → All nodes    │
@@ -54,7 +54,7 @@ macOS에서 Multipass로 로컬 VM을 자동 생성합니다. 프로비저닝 �
 │    └── scripts/06-addons.sh  → NFS, MetalLB, Nginx │
 │                                                    │
 │  [Delete Node - Multipass]                         │
-│    tools/multipass.sh delete                       │
+│  provision/tools/multipass.sh delete                       │
 └────────────────────────────────────────────────────┘
 ```
 
@@ -180,34 +180,37 @@ ssh -i ~/.ssh/id_K3s ubuntu@192.168.0.101 "hostname"
 
 ---
 
-## 4. hosts.env 설정
+## 4. 설정
 
+`run-all.sh` 스크립트는 실행 시 `standalone`과 `ha` 구성 중 하나를 선택하도록 요청합니다. 선택된 구성에 따라 `provision/` 디렉토리의 `hosts-sta.env` 또는 `hosts-ha.env` 파일이 `hosts.env`로 복사되어 프로비저닝에 사용됩니다.
+
+따라서 실제 환경에 맞게 아래 두 파일의 내용을 미리 수정해야 합니다.
+
+- **Standalone 구성**: `provision/hosts-sta.env`
+- **HA 구성**: `provision/hosts-ha.env`
+
+**설정 항목**
+- `SSH_USER`, `SSH_KEY`: SSH 접속 정보
+- `MASTER_IPS`, `MASTER_NODES`: 마스터 노드 IP 및 호스트네임 배열
+- `WORKER_IPS`, `WORKER_NODES`: 워커 노드 IP 및 호스트네임 배열
+- `API_SERVER_IP`: API 서버 진입점 (HA 구성 시 LB VIP)
+- `METALLB_IP_RANGE`, `METALLB_INTERFACE`: MetalLB 설정
+- `FLANNEL_IFACE`: Flannel 네트워크 인터페이스
+
+**예시: `hosts-ha.env`**
 ```bash
-vi provision/hosts.env
-```
+# --- Master Nodes ---
+MASTER_IPS=("192.168.0.200" "192.168.0.201" "192.168.0.202")
+MASTER_NODES=("master-1" "master-2" "master-3")
 
-```bash
-SSH_USER="ubuntu"
-SSH_KEY="$HOME/.ssh/id_K3s"  # 위에서 생성한 키 경로
+# API 서버 진입점 (HA 구성 시 LB VIP 권장)
+API_SERVER_IP="${MASTER_IPS[0]}"
 
-MASTER01_IP="192.168.0.101"
-MASTER02_IP="192.168.0.102"
-MASTER03_IP="192.168.0.103"
+# --- Worker Nodes ---
+WORKER_IPS=("192.168.0.210" "192.168.0.211")
+WORKER_NODES=("worker-1" "worker-2")
 
-# API 서버 진입점
-# - LB/Proxy(HAProxy, keepalived 등)가 있으면 VIP로 설정
-# - 없으면 기본값(MASTER01_IP) 그대로 사용
-API_SERVER_IP="${MASTER01_IP}"
-
-WORKER01_IP="192.168.0.201"
-WORKER02_IP="192.168.0.202"
-WORKER03_IP="192.168.0.203"
-
-METALLB_IP_RANGE="192.168.0.220-192.168.0.230"
-
-K3s_VERSION=""   # 비워두면 최신 stable
-
-DOMAIN="cnapcloud.com"
+# ...
 ```
 
 ---

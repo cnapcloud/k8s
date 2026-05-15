@@ -7,17 +7,12 @@ source "$SCRIPT_DIR/../hosts.env"
 
 SSH_OPTS="-i $SSH_KEY -o StrictHostKeyChecking=no -o ConnectTimeout=10"
 
-WORKERS=()
-[ -n "$WORKER01_IP" ] && WORKERS+=("$WORKER01_IP")
-[ -n "$WORKER02_IP" ] && WORKERS+=("$WORKER02_IP")
-[ -n "$WORKER03_IP" ] && WORKERS+=("$WORKER03_IP")
-
-if [ ${#WORKERS[@]} -eq 0 ]; then
+if [ ${#WORKER_IPS[@]} -eq 0 ]; then
   echo "[worker-join] No worker nodes defined — skipping."
   exit 0
 fi
 
-for ip in "${WORKERS[@]}"; do
+for ip in "${WORKER_IPS[@]}"; do
   RAM_GB=$(ssh $SSH_OPTS "$SSH_USER@$ip" \
     "grep MemTotal /proc/meminfo | awk '{print int(\$2/1024/1024)}'")
   echo "[worker-join] $ip RAM: ${RAM_GB}GB"

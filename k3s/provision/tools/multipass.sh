@@ -5,12 +5,12 @@
 set -euo pipefail
 
 # ── 설정 ──────────────────────────────────────────
-CPUS=1
+CPUS=2
 MEMORY=4G
 DISK=20G
 IMAGE=22.04
 SSH_PUB_KEY="$HOME/.ssh/id_ed25519.pub"
-DEFAULT_NAMES=(master-1 master-2 master-3 worker-1 worker-2 worker-3)
+DEFAULT_NAMES=(master-1 worker-1 worker-2 worker-3)
 # ──────────────────────────────────────────────────
 
 usage() {

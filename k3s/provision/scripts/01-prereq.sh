@@ -12,12 +12,7 @@ source "$SCRIPT_DIR/../hosts.env"
 
 SSH_OPTS="-i $SSH_KEY -o StrictHostKeyChecking=no -o ConnectTimeout=10"
 
-ALL_NODES=("$MASTER01_IP")
-[ -n "$MASTER02_IP" ] && ALL_NODES+=("$MASTER02_IP")
-[ -n "$MASTER03_IP" ] && ALL_NODES+=("$MASTER03_IP")
-[ -n "$WORKER01_IP" ] && ALL_NODES+=("$WORKER01_IP")
-[ -n "$WORKER02_IP" ] && ALL_NODES+=("$WORKER02_IP")
-[ -n "$WORKER03_IP" ] && ALL_NODES+=("$WORKER03_IP")
+ALL_NODES=("${MASTER_IPS[@]}" "${WORKER_IPS[@]}")
 
 run_remote() {
   local ip="$1"

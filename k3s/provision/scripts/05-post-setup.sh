@@ -15,11 +15,11 @@ export KUBECONFIG="$KUBECONFIG_PATH"
 
 # --- wait for all nodes Ready ---
 echo "[post-setup] Waiting for all nodes to be Ready ..."
+ALL_NODES_COUNT=$((${#MASTER_IPS[@]} + ${#WORKER_IPS[@]}))
 for i in $(seq 1 40); do
   READY=$(kubectl get nodes --no-headers 2>/dev/null | grep -c " Ready " || true)
-  TOTAL=6  # 3 masters + 3 workers
-  echo "  Ready nodes: $READY / $TOTAL"
-  if [ "$READY" -eq "$TOTAL" ]; then
+  echo "  Ready nodes: $READY / $ALL_NODES_COUNT"
+  if [ "$READY" -eq "$ALL_NODES_COUNT" ]; then
     break
   fi
   sleep 10
@@ -27,13 +27,13 @@ done
 
 # --- taint master nodes ---
 echo "[post-setup] Tainting master nodes (NoSchedule) ..."
-for node in "$MASTER01_NODE" "$MASTER02_NODE" "$MASTER03_NODE"; do
+for node in "${MASTER_NODES[@]}"; do
   kubectl taint nodes "$node" node-role.kubernetes.io/control-plane=:NoSchedule --overwrite 2>/dev/null || true
 done
 
 # --- etcd snapshot retention config ---
 echo "[post-setup] Applying etcd snapshot retention config to all master nodes ..."
-for ip in "$MASTER01_IP" "$MASTER02_IP" "$MASTER03_IP"; do
+for ip in "${MASTER_IPS[@]}"; do
   ssh $SSH_OPTS "$SSH_USER@$ip" "ETCD_SNAPSHOT_RETENTION=$ETCD_SNAPSHOT_RETENTION bash -s" <<'REMOTE'
 grep -q "etcd-snapshot-retention" /etc/rancher/k3s/config.yaml 2>/dev/null && {
   echo "[etcd-snapshot] already configured, skipping"
@@ -56,4 +56,4 @@ echo "=== Cluster Status ==="
 kubectl get nodes -o wide
 echo ""
 echo "=== etcd members ==="
-ssh $SSH_OPTS "$SSH_USER@$MASTER01_IP" "sudo k3s etcd-snapshot ls 2>/dev/null || echo '(use kubectl get nodes to verify)'"
+ssh $SSH_OPTS "$SSH_USER@${MASTER_IPS[0]}" "sudo k3s etcd-snapshot ls 2>/dev/null || echo '(use kubectl get nodes to verify)'"
