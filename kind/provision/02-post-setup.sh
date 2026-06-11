@@ -5,13 +5,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/config.env"
 
-# --- node labels ---
-echo "[post-setup] Adding node labels ..."
+# --- node labels & taints ---
+echo "[post-setup] Adding node labels and taints ..."
 for node in $(kubectl get nodes -o name | sed 's|node/||'); do
-  if [[ "$node" == "${CLUSTER_NAME}-control-plane" ]]; then
-    kubectl label node "$node" node-role.kubernetes.io/system=true --overwrite
+  kubectl label node "$node" node-role.kubernetes.io/system=true --overwrite
+  if kubectl get node "$node" -o jsonpath='{.metadata.labels.node-role\.kubernetes\.io/control-plane}' 2>/dev/null | grep -q .; then
+    kubectl label node "$node" ingress-ready=true --overwrite
   else
-    kubectl label node "$node" node-role.kubernetes.io/system=true --overwrite
     kubectl label node "$node" node-role.kubernetes.io/platform=true --overwrite
   fi
 done
