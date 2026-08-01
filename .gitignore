@@ -34,7 +34,8 @@ terraform.rc
 *.pem
 *.key
 *.crt
-/cert/pki/**
+*.inline
+**/cert/pki/**
 
 # macOS specific files
 .DS_Store
@@ -42,3 +43,7 @@ terraform.rc
 
 # ovpn_files
 *.ovpn
+
+# Terraform plan artifacts
+tfplan
+*.tfplan
