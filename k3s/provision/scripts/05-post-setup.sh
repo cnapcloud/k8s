@@ -50,6 +50,48 @@ echo "[etcd-snapshot] config applied (retention=${ETCD_SNAPSHOT_RETENTION}), k3s
 REMOTE
 done
 
+# --- keep local-path StorageClass non-default ---
+# k3s re-applies its bundled local-storage manifest (is-default-class=true) on every
+# start, so a one-time `kubectl patch` is lost after a restart. This unit re-patches
+# the annotation each time k3s (re)starts, keeping local-path usable but not default.
+echo "[post-setup] Installing local-path non-default unit on all master nodes ..."
+for ip in "${MASTER_IPS[@]}"; do
+  ssh $SSH_OPTS "$SSH_USER@$ip" "bash -s" <<'REMOTE'
+sudo tee /usr/local/bin/k3s-local-path-nondefault.sh >/dev/null <<'EOF'
+#!/usr/bin/env bash
+# Patch repeatedly: the bundled addon may be re-applied some time after k3s is ready.
+for _ in $(seq 1 12); do
+  /usr/local/bin/k3s kubectl patch storageclass local-path \
+    -p '{"metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"false"}}}' \
+    >/dev/null 2>&1 || true
+  sleep 10
+done
+EOF
+sudo chmod 755 /usr/local/bin/k3s-local-path-nondefault.sh
+
+sudo tee /etc/systemd/system/k3s-local-path-nondefault.service >/dev/null <<'EOF'
+[Unit]
+Description=Keep k3s local-path StorageClass non-default
+After=k3s.service
+PartOf=k3s.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+ExecStart=/usr/local/bin/k3s-local-path-nondefault.sh
+
+[Install]
+WantedBy=k3s.service
+EOF
+
+sudo systemctl daemon-reload
+sudo systemctl enable k3s-local-path-nondefault.service
+sudo systemctl start --no-block k3s-local-path-nondefault.service
+echo "[local-path] non-default unit installed"
+REMOTE
+done
+
 # --- status ---
 echo ""
 echo "=== Cluster Status ==="
