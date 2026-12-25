@@ -148,7 +148,7 @@ bash provision/02-post-setup.sh
 
 | 항목 | 내용 |
 |------|------|
-| 노드 레이블 | `node-role.kubernetes.io/system=true`, `platform=true` |
+| 노드 레이블 | 전 노드 `node-role.kubernetes.io/system=true` + control-plane에는 `ingress-ready=true`, worker에는 `node-role.kubernetes.io/platform=true` |
 | Docker 자동재시작 | `--restart unless-stopped` |
 | nfs-common | 전 노드에 설치 (`docker exec`) |
 | Harbor hosts | `HARBOR_IP` 설정 시 worker `/etc/hosts` 등록 |
@@ -163,7 +163,7 @@ bash provision/03-addons.sh
 | Addon | 방식 | 역할 |
 |-------|------|------|
 | Nginx Ingress | Helm (v4.9.0) | 외부 트래픽 라우팅 (포트 80/443) |
-| NFS StorageClass | Helm | PVC 동적 프로비저닝 (35Gi, NFS v4.1) |
+| NFS StorageClass | Helm | PVC 동적 프로비저닝 (50Gi, NFS v4.1) |
 
 > **Nginx Ingress admission webhook 인증서**
 > Helm 기본값으로 자체 서명 인증서가 생성되며 유효기간은 **365일(1년)** 입니다.
