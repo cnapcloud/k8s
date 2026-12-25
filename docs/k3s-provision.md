@@ -19,7 +19,8 @@
     - [6.4 etcd 스냅샷 보관 설정](#64-etcd-스냅샷-보관-설정)
     - [6.5 Worker 조인](#65-worker-조인)
     - [6.6 Post-setup](#66-post-setup)
-    - [6.7 Addon 설치](#67-addon-설치)
+    - [6.7 NFS 서버 설치](#67-nfs-서버-설치)
+    - [6.8 Addon 설치](#68-addon-설치)
   - [7. 설치 확인](#7-설치-확인)
   - [8. 클러스터 검증 (Nginx 테스트)](#8-클러스터-검증-nginx-테스트)
   - [9. 파일 구조](#9-파일-구조)
@@ -51,7 +52,8 @@ macOS에서 Multipass로 로컬 VM을 자동 생성합니다. 프로비저닝 �
 │    ├── scripts/03-master-join.sh  → k3sup join     │
 │    ├── scripts/04-worker-join.sh  → k3sup join     │
 │    ├── scripts/05-post-setup.sh   → taint, verify  │
-│    └── scripts/06-addons.sh  → NFS, MetalLB, Nginx │
+│    ├── scripts/06-nfs-server.sh → nfs-kernel-server│
+│    └── scripts/07-addons.sh  → NFS CSI, MetalLB... │
 │                                                    │
 │  [Delete Node - Multipass]                         │
 │  provision/tools/multipass.sh delete                       │
@@ -373,19 +375,29 @@ worker02   Ready    <none>                      3m    v1.34.4+K3s1
 worker03   Ready    <none>                      3m    v1.34.4+K3s1
 ```
 
-### 6.7 Addon 설치
+### 6.7 NFS 서버 설치
 
-NFS StorageClass, MetalLB, Nginx Ingress를 설치합니다.
+`NFS_SERVER_IP`(기본값 master-1)에 커널 `nfs-kernel-server`를 직접 설치하고 `NFS_EXPORT_PATH`를 export합니다.
+과거 사용하던 `nfs-ganesha-server-and-external-provisioner`(컨테이너 NFS + local-path 이중 레이어, 단일 노드 고정, NFSv4.1 I/O 이슈 이력)를 대체합니다.
 
 ```bash
-bash provision/scripts/06-addons.sh
+bash provision/scripts/06-nfs-server.sh
+```
+
+### 6.8 Addon 설치
+
+NFS CSI StorageClass, MetalLB, Nginx Ingress를 설치합니다.
+
+```bash
+bash provision/scripts/07-addons.sh
 ```
 
 | Addon | 버전 | 역할 |
 |-------|------|------|
-| NFS Server Provisioner | latest | PVC 동적 프로비저닝 |
+| NFS CSI Driver | 4.13.1 | `06-nfs-server.sh`가 올린 NFS 서버에 대한 동적 프로비저닝 |
 | MetalLB | 0.14.9 | LoadBalancer IP 할당 (`METALLB_IP_RANGE`) |
 | Nginx Ingress | 4.14.1 | 외부 트래픽 라우팅 |
+| Metrics Proxy | - | `k3s/metrics-proxy/`의 etcd/kube-controller-manager/kube-scheduler/kube-proxy 메트릭을 Pod로 포워딩 (Prometheus 스크랩용) |
 
 ---
 
@@ -450,7 +462,8 @@ provision/
     03-master-join.sh   ← master02, master03 조인
     04-worker-join.sh   ← worker 조인
     05-post-setup.sh    ← kubeconfig, taint, 상태 확인
-    06-addons.sh        ← NFS, MetalLB, Nginx Ingress
+    06-nfs-server.sh    ← master 노드에 nfs-kernel-server 설치/export
+    07-addons.sh        ← NFS CSI StorageClass, MetalLB, Nginx Ingress
   test/
     nginx-test.sh  ← NFS PVC + MetalLB + Ingress 검증
     nginx-test.yaml

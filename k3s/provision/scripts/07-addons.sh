@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# 06-addons.sh — Install NFS StorageClass, MetalLB, Nginx Ingress
+# 07-addons.sh — Install NFS CSI driver + StorageClass, MetalLB, Nginx Ingress, Metrics Proxy
+#   The backing NFS server itself is provisioned by 06-nfs-server.sh.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -9,46 +10,42 @@ KUBECONFIG_PATH="$HOME/.kube/k3s-config"
 export KUBECONFIG="$KUBECONFIG_PATH"
 
 # ============================================================
-# 1. NFS StorageClass
+# 1. NFS CSI Driver + StorageClass
 # ============================================================
-echo "[addons] Installing NFS server provisioner ..."
-helm repo add nfs-ganesha-server-and-external-provisioner \
-  https://kubernetes-sigs.github.io/nfs-ganesha-server-and-external-provisioner/ --force-update
+echo "[addons] Installing NFS CSI driver ..."
+helm repo add csi-driver-nfs \
+  https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/charts --force-update
 helm repo update
 
-cat > /tmp/nfs-v4-values.yaml <<EOF
-persistence:
-  enabled: true
-  storageClass: local-path
-  size: 50Gi
-
-storageClass:
-  name: nfs
-  defaultClass: true
-  mountOptions:
-    - nfsvers=4.1
-    - hard
-    - timeo=600
-    - retrans=2
-    - rsize=1048576
-    - wsize=1048576
-    - noatime
-    - nodiratime
-
-nodeSelector:
-  node-role.kubernetes.io/control-plane: "true"
-
-tolerations:
-  - key: node-role.kubernetes.io/control-plane
-    operator: Exists
-    effect: NoSchedule
-EOF
-
-helm upgrade --install nfs-server \
-  nfs-ganesha-server-and-external-provisioner/nfs-server-provisioner \
+helm upgrade --install csi-driver-nfs csi-driver-nfs/csi-driver-nfs \
+  --version 4.13.1 \
   --namespace kube-system \
-  -f /tmp/nfs-v4-values.yaml \
   --wait
+
+kubectl apply -f - <<EOF
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: nfs
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "true"
+provisioner: nfs.csi.k8s.io
+parameters:
+  server: $NFS_SERVER_IP
+  share: $NFS_EXPORT_PATH
+  subDir: \${pvc.metadata.namespace}-\${pvc.metadata.name}
+reclaimPolicy: Delete
+volumeBindingMode: Immediate
+mountOptions:
+  - nfsvers=4.1
+  - hard
+  - timeo=600
+  - retrans=2
+  - rsize=1048576
+  - wsize=1048576
+  - noatime
+  - nodiratime
+EOF
 
 kubectl patch storageclass local-path \
   -p '{"metadata": {"annotations":{"storageclass.kubernetes.io/is-default-class":"false"}}}' 2>/dev/null || true
@@ -141,6 +138,16 @@ helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx \
 echo "[addons] Nginx Ingress installed."
 
 # ============================================================
+# 4. Metrics Proxy (etcd / kube-controller-manager / kube-scheduler / kube-proxy)
+#    k3s는 이 컴포넌트들의 메트릭을 호스트 프로세스가 직접 서빙하므로,
+#    Prometheus가 Pod 기준으로 스크랩할 수 있도록 socat으로 포워딩하는 더미 Pod를 올린다.
+# ============================================================
+echo "[addons] Installing metrics proxies (etcd/kube-controller/kube-scheduler/kube-proxy) ..."
+kubectl apply -f "$SCRIPT_DIR/../../metrics-proxy/"
+
+echo "[addons] Metrics proxies installed."
+
+# ============================================================
 # Done
 # ============================================================
 echo ""
@@ -150,5 +157,7 @@ echo ""
 kubectl get pods -n metallb-system
 echo ""
 kubectl get svc -n ingress-nginx
+echo ""
+kubectl get deploy,ds -n kube-system | grep -i proxy
 echo ""
 echo "All addons installed successfully."

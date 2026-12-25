@@ -38,7 +38,8 @@ STEPS=(
   "scripts/03-master-join.sh"
   "scripts/04-worker-join.sh"
   "scripts/05-post-setup.sh"
-  "scripts/06-addons.sh"
+  "scripts/06-nfs-server.sh"
+  "scripts/07-addons.sh"
 )
 
 for step in "${STEPS[@]}"; do
