@@ -17,7 +17,7 @@ echo "[nginx-test] Writing index.html to NFS volume ..."
 kubectl exec -n default deployment/nginx -- sh -c 'echo "<h1>Hello from NFS</h1>" > /usr/share/nginx/html/index.html'
 
 LB_IP=$(kubectl get svc nginx-lb -n default -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
-INGRESS_IP=$(kubectl get svc ingress-nginx-controller -n ingress-nginx -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+INGRESS_IP=$(kubectl get svc ingress-nginx-controller -n system -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
 
 echo ""
 echo "[nginx-test] Verifying ..."

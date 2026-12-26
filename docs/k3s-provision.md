@@ -396,7 +396,7 @@ bash provision/scripts/07-addons.sh
 |-------|------|------|
 | NFS CSI Driver | 4.13.1 | `06-nfs-server.sh`가 올린 NFS 서버에 대한 동적 프로비저닝 |
 | MetalLB | 0.14.9 | LoadBalancer IP 할당 (`METALLB_IP_RANGE`) |
-| Nginx Ingress | 4.14.1 | 외부 트래픽 라우팅 |
+| Nginx Ingress | 4.15.1 | 외부 트래픽 라우팅 |
 | Metrics Proxy | - | `k3s/metrics-proxy/`의 etcd/kube-controller-manager/kube-scheduler/kube-proxy 메트릭을 Pod로 포워딩 (Prometheus 스크랩용) |
 
 ---
@@ -416,10 +416,10 @@ ssh ubuntu@192.168.0.101 "sudo K3s etcd-snapshot ls"
 kubectl get sc
 
 # MetalLB
-kubectl get pods -n metallb-system
+kubectl get pods -n system
 
 # Nginx Ingress
-kubectl get svc -n ingress-nginx
+kubectl get svc -n system
 ```
 
 ---

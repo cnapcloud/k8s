@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # 07-addons.sh — Install NFS CSI driver + StorageClass, MetalLB, Nginx Ingress, Metrics Proxy
 #   The backing NFS server itself is provisioned by 06-nfs-server.sh.
+#   MetalLB and Nginx Ingress go to the `system` namespace with the same chart versions and
+#   release names as the gitops modules (modules/system/{metallb,ingress-nginx}), so that
+#   `make up` in gitops can take them over. Do not re-run this script after that.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -61,19 +64,19 @@ helm repo update
 
 helm upgrade --install metallb metallb/metallb \
   --version 0.14.9 \
-  --namespace metallb-system \
+  --namespace system \
   --create-namespace \
   --wait
 
 echo "[addons] Waiting for MetalLB pods ..."
-kubectl rollout status deployment/metallb-controller -n metallb-system --timeout=120s
+kubectl rollout status deployment/metallb-controller -n system --timeout=120s
 
 kubectl apply -f - <<EOF
 apiVersion: metallb.io/v1beta1
 kind: IPAddressPool
 metadata:
   name: ip-pool
-  namespace: metallb-system
+  namespace: system
 spec:
   addresses:
   - $METALLB_IP_RANGE
@@ -83,7 +86,7 @@ apiVersion: metallb.io/v1beta1
 kind: L2Advertisement
 metadata:
   name: l2-network
-  namespace: metallb-system
+  namespace: system
 spec:
   ipAddressPools:
     - ip-pool
@@ -128,9 +131,10 @@ controller:
     watch-ingress-without-class: "true"
 EOF
 
-helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx \
-  --version 4.14.1 \
-  --namespace ingress-nginx \
+# release 이름이 selector 에 들어가므로 gitops 모듈(nginx-ingress)과 같아야 한다
+helm upgrade --install nginx-ingress ingress-nginx/ingress-nginx \
+  --version 4.15.1 \
+  --namespace system \
   --create-namespace \
   -f /tmp/nginx-values.yaml \
   --wait
@@ -154,9 +158,9 @@ echo ""
 echo "=== Addon Status ==="
 kubectl get sc
 echo ""
-kubectl get pods -n metallb-system
+kubectl get pods -n system
 echo ""
-kubectl get svc -n ingress-nginx
+kubectl get svc -n system
 echo ""
 kubectl get deploy,ds -n kube-system | grep -i proxy
 echo ""
